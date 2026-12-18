@@ -443,8 +443,6 @@ export default class MxGEditor extends Component<Props, State> {
 
   LoadGraph(graph: mxGraph) {
     let me = this;
-    let ae = mx.mxStencil.prototype.allowEval;
-    mx.mxStencil.prototype.allowEval = true;
 
     mx.mxEvent.disableContextMenu(this.graphContainerRef.current);
     const rubber = new mx.mxRubberband(graph);
@@ -490,6 +488,20 @@ export default class MxGEditor extends Component<Props, State> {
       } catch (error) {
         return "";
       }
+    };
+
+    // Labels and tooltips are shown as text, never as HTML: a name written in
+    // a project or a language cannot inject markup (EV-133). The in-place
+    // editor escapes its own value.
+    const getLabel = graph.getLabel;
+    graph.getLabel = function (cell) {
+      const label = getLabel.call(this, cell);
+      return typeof label === "string" ? mx.mxUtils.htmlEntities(label, false) : label;
+    };
+    const getTooltipForCell = graph.getTooltipForCell;
+    graph.getTooltipForCell = function (cell) {
+      const tooltip = getTooltipForCell.call(this, cell);
+      return typeof tooltip === "string" ? mx.mxUtils.htmlEntities(tooltip, false) : tooltip;
     };
 
     graph.addListener(mx.mxEvent.CELLS_MOVED, (sender, evt) => {
@@ -892,7 +904,6 @@ export default class MxGEditor extends Component<Props, State> {
     });
 
 
-    graph.getView().setAllowEval(true);
 
 
     // Agregar eventos de mouse para detectar inicio de drag

@@ -1,4 +1,5 @@
 import mx from "./mxgraph";
+import { sanitizeStencil } from "./StencilLabels";
 import { mxGraph } from "mxgraph";
 import { Model } from "../../Domain/ProductLineEngineering/Entities/Model";
 
@@ -325,132 +326,11 @@ export default class MxgraphUtils {
         document.body.removeChild(form);
     }
 
+    // Prepares a stencil of a language before mxGraph reads it. The labels of
+    // its <text> nodes are computed from attributes, never evaluated: see
+    // StencilLabels.ts (EV-133).
     static modifyShape(ne: any) {
-        let foreground = ne.children[1]; 
-        for (let i = 0; i < foreground.children.length; i++) {
-            const child = foreground.children[i];
-            if (child.tagName == 'text') {
-                if (child.attributes['dynamicproperties']) {
-                    child.innerHTML = `<![CDATA[
-                        function(shape)
-                        {
-                                try{
-                                    if(!shape.state.cell){
-                                        return;
-                                    }
-                                    if(!shape.state.cell.value){
-                                        return;
-                                    }
-                                    if(!shape.state.cell.value.attributes){
-                                        return;
-                                    }
-                                    
-                                    let attributes=shape.state.cell.value.attributes; 
-                                    var keys = Object.keys(attributes);
-                                    console.log(keys); 
-                                    keys = Object.getOwnPropertyNames(attributes);
-                                    console.log(keys); 
-                                    
-                                    let strs=[];
-                                    for (let i=0; i<keys.length; i++) {
-                                        let key=keys[i]; 
-                                        if (key.endsWith("_typeDescription")) continue; 
-                                        if (!attributes.hasOwnProperty(key)) continue; 
-                                        if (!isNaN(key)) continue; 
-                                        if (['uid', 'label', 'Name', 'Selected', 'type', 'title'].includes(key)) continue; 
-                                        let name=key; 
-                                        //alert(JSON.stringify(attributes[key]));
-                                        let value=attributes[key].value;
-                                        let typeDescription=attributes[key + '_typeDescription'].value;
-                                        if(value=='Undefined'){
-                                          value=typeDescription;
-                                        }
-                                        strs.push(name + ": " + value); 
-                                    }  
-                                    return strs.join('\\r\\n');
-                                }
-                                catch(e){
-                                    alert(JSON.stringify(e));
-                                } 
-                        }
-                    ]]>`;
-                } else if (child.attributes['propertyname']) {
-                    let propertyNames: any = this.splitToArray(child.attributes['propertyname'].value);
-                    let format: any = "{0}";
-                    if (child.attributes['format']) {
-                        format = child.attributes['format'].value;
-                    }
-                    let linkedproperty: any = null;
-                    if (child.attributes['linkedproperty']) {
-                        linkedproperty = child.attributes['linkedproperty'].value;
-                    }
-                    let linkedvalue: any = null;
-                    if (child.attributes['linkedvalue']) {
-                        linkedvalue = child.attributes['linkedvalue'].value;
-                    }
-                    if (propertyNames.length == 1) {
-                        child.innerHTML = `<![CDATA[ 
-                            function(shape)
-                            { 
-                                    try{
-                                        if(!shape){
-                                            return;
-                                        }
-                                        if(!shape.state){
-                                            return;
-                                        }
-                                        if(!shape.state.cell){
-                                            return;
-                                        }
-                                        if(!shape.state.cell.value){
-                                            return;
-                                        }
-                                        if(!shape.state.cell.value.attributes){
-                                            return;
-                                        }
-                                        console.log(JSON.stringify(shape.state.cell.value.attributes));
-                                        if(shape.state.cell.value.attributes['` + propertyNames[0] + `']){
-                                            return shape.state.cell.value.attributes['` + propertyNames[0] + `'].value;
-                                        }
-                                    }
-                                    catch(e){
-                                        alert(JSON.stringify(e));
-                                    } 
-                            }
-                            ]]>`;
-                    } else if (propertyNames.length > 1) {
-                        let label = `'` + format + `'`;
-                        for (let i = 0; i < propertyNames.length; i++) {
-                            label = this.replaceAll(label, '{' + i + '}', `' + shape.state.cell.value.attributes['` + propertyNames[i] + `'].value + '`);
-                        }
-                        let script = [];
-                        script.push('');
-                        if (linkedproperty) {
-                            script.push(`if (shape.state.cell.value.attributes['` + linkedproperty + `'].value == '` + linkedvalue + `'){`);
-                            script.push(`  return ` + label);
-                            script.push('}');
-                        } else {
-                            script.push(`  return ` + label);
-                        }
-                        let str = script.join("\n");
-                        child.innerHTML = `<![CDATA[ 
-                            function(shape)
-                            {
-                                try{
-                                    ` + str + `;
-                                }
-                                catch(e){
-                                    alert(JSON.stringify(e));
-                                } 
-                            }
-                            ]]>`;
-                    }
-                } else {
-                    // child.innerHTML = ``;
-                }
-            }
-        }
-        return;
+        sanitizeStencil(ne);
     }
 
     static splitToArray(value: String) {

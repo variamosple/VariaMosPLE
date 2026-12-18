@@ -1,3 +1,5 @@
+// Loaded first: notifications show text, never HTML (EV-133).
+import "./Addons/Library/SafeNotifications/SafeNotifications";
 import React, { lazy, Suspense } from "react";
 import { Spinner } from "react-bootstrap";
 import ReactDOM from "react-dom/client";
