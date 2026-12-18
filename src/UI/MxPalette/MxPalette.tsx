@@ -388,8 +388,6 @@ export default class MxPalette extends Component<Props, State> {
       let ne: any = mx.mxUtils.parseXml(shape).documentElement;
       ne.setAttribute("name", type);
       MxgraphUtils.modifyShape(ne);
-      let s: any = mx.mxStencil;
-      s.allowEval = true;
       let stencil = new mx.mxStencil(ne);
       mx.mxStencilRegistry.addStencil(type, stencil);
     }
