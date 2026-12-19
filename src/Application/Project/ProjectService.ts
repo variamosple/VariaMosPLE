@@ -27,6 +27,7 @@ import { Query } from "../../Domain/ProductLineEngineering/Entities/Query";
 import { Relationship } from "../../Domain/ProductLineEngineering/Entities/Relationship";
 import LanguageUseCases from "../../Domain/ProductLineEngineering/UseCases/LanguageUseCases";
 import ProjectPersistenceUseCases from "../../Domain/ProductLineEngineering/UseCases/ProjectPersistenceUseCases";
+import { writeTabCopyAuthor } from "./TabCopy";
 import {
   ModelLookupResult,
   default as ProjectManager,
@@ -606,6 +607,11 @@ export default class ProjectService {
     }
   }
 
+  /** The id of the signed-in user, or undefined before initUser has read it. */
+  getSessionUserId(): string | undefined {
+    return this.user?.id;
+  }
+
   isGuessUser() {
     if (this.user) {
       const roles = this.user?.roles || []
@@ -975,6 +981,7 @@ export default class ProjectService {
 
   saveProject(): void {
     this.projectManager.saveProject(this._project);
+    writeTabCopyAuthor(this.user?.id);
   }
 
   deleteProject(): void {
