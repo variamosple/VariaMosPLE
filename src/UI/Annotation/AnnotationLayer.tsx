@@ -76,6 +76,9 @@ export default function AnnotationLayer({
 
     const canDeleteThread = (item: any) => {
         const currentUser = getCurrentUser();
+        // Without a session there is no id: "undefined" would match every
+        // thread that lacks one of the four fields below
+        if (!currentUser.id) return false;
 
         return (
             String(item.userId) === String(currentUser.id) ||

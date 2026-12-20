@@ -24,6 +24,8 @@ localhost+2.pem
 localhost+2-key.pem
 127.0.0.1+1-key.pem
 127.0.0.1+1.pem
+# Local database notes: never in the repository (EV-124)
+src/DataProvider/DataBase/accesDataBase.txt
 
 npm-debug.log*
 yarn-debug.log*

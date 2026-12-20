@@ -599,12 +599,13 @@ export default class ProjectService {
     return this._languages;
   }
 
-  getUser() {
-    if (this.user) {
-      return this.user?.id;
-    } else {
-      return '21cd2d82-1bbc-43e9-898a-d5a45abdeced'; //todo: comentariar al publicar
-    }
+  /**
+   * The id of the signed-in user, or undefined without a session (or before
+   * initUser has read it). Never a fixed id: the services read the user from
+   * the session cookie, and a fixed id gave every visitor the same person.
+   */
+  getUser(): string | undefined {
+    return this.user?.id;
   }
 
   /** The id of the signed-in user, or undefined before initUser has read it. */
