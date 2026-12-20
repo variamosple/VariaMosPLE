@@ -22,7 +22,7 @@ export default class LanguageUseCases {
     return languagesFilter;
   }
 
-  getLanguagesByUser(user:string): Language[] {
+  getLanguagesByUser(user?: string): Language[] {
     return this.languageService.getLanguagesByUser(user);
   }
 
@@ -42,7 +42,7 @@ export default class LanguageUseCases {
     return this.languageService.updateLanguage(callback, language, user);
   }
 
-  deleteLanguage(callback: any, languageId: string, user: string) {
+  deleteLanguage(callback: any, languageId: string, user?: string) {
     return this.languageService.deleteLanguage(callback, languageId, user);
   }
 

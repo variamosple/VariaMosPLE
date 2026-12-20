@@ -1,6 +1,12 @@
 import { Language } from "../../Domain/ProductLineEngineering/Entities/Language";
 import { LANGUAGES_CLIENT } from "../../Infraestructure/AxiosConfig";
 
+// The languages service reads the user from the session (EV-113): the user
+// segment of a route only fills it. Without a user id (no session, or before
+// initUser has read it), a neutral value keeps the route: the service answers
+// for the session, or 401 without one.
+const userPathSegment = (user?: string) => encodeURIComponent(user || "session");
+
 export default class LanguageService { 
 
   getLanguagesDetail(): Language[] {
@@ -22,10 +28,10 @@ export default class LanguageService {
     return languages;
   }
 
-  getLanguagesByUser(user: string): Language[] { 
+  getLanguagesByUser(user?: string): Language[] { 
     let languages: Language[] = [];
     try {
-      let url = "/languagesbyuser/" + user;
+      let url = "/languagesbyuser/" + userPathSegment(user);
       LANGUAGES_CLIENT.get(url).then((res) => {
         let responseAPISuccess: ResponseAPISuccess = new ResponseAPISuccess();
         responseAPISuccess = Object.assign(responseAPISuccess, res.data);
@@ -83,7 +89,7 @@ export default class LanguageService {
     }
   }
 
-  deleteLanguage(callback: any, languageId: string, user: string) {
+  deleteLanguage(callback: any, languageId: string, user?: string) {
     let response: string;
 
     // Standard Request Start
@@ -93,7 +99,7 @@ export default class LanguageService {
     // Standard Request End
 
     try {
-      LANGUAGES_CLIENT.delete("/languages/" + languageId + "/" + user, {data: requestBody}).then((res) => {
+      LANGUAGES_CLIENT.delete("/languages/" + languageId + "/" + userPathSegment(user), {data: requestBody}).then((res) => {
         let responseAPISuccess: ResponseAPISuccess = new ResponseAPISuccess();
         responseAPISuccess = Object.assign(responseAPISuccess, res.data);
         response = responseAPISuccess.message;
