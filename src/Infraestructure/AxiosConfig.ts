@@ -1,13 +1,9 @@
-import axios, { AxiosRequestConfig } from "axios";
+import axios from "axios";
 import { Config } from "../Config";
 
-const authInterceptor = (config: AxiosRequestConfig) => {
- const token = localStorage.getItem("authToken");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-};
+// The session token travels only in the httpOnly cookie of the admin
+// (withCredentials). It is never read from the browser storage: any script
+// of the page could read it there (EV-117, EV-124).
 
 export const ADMIN_CLIENT = axios.create({
   baseURL: Config.SERVICES.urlBackEndAdmin,
@@ -15,20 +11,14 @@ export const ADMIN_CLIENT = axios.create({
   withCredentials: true,
 });
 
-ADMIN_CLIENT.interceptors.request.use(authInterceptor);
-
 export const LANGUAGES_CLIENT = axios.create({
   baseURL: Config.SERVICES.urlBackEndLanguage,
   timeout: 30000,
   withCredentials: true,
 });
 
-LANGUAGES_CLIENT.interceptors.request.use(authInterceptor);
-
 export const PROJECTS_CLIENT = axios.create({
   baseURL: Config.SERVICES.urlBackEndProjectPersistence,
   timeout: 30000,
   withCredentials: true,
 });
-
-PROJECTS_CLIENT.interceptors.request.use(authInterceptor);
