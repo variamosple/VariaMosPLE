@@ -1,4 +1,8 @@
-FROM node:16-alpine as build
+# Build stage only: the image served is the nginx stage below, which does not
+# change. Node 26.15.1 (LTS), pinned by version and by the digest of its
+# multi-platform index, the same as the other VariaMos Node images; Node 16 has
+# been out of support since 2023. The build gives the same files as on Node 16.
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 
 # Set the working directory in the container
 WORKDIR /app
@@ -13,7 +17,8 @@ RUN apk update
 COPY package*.json ./
 COPY tsconfig.json ./
 
-RUN npm ci
+# Exactly the versions of the lock; the build needs no install script.
+RUN npm ci --ignore-scripts
 
 # copy source code to /variamos/src folder
 COPY ./ . 
