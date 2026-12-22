@@ -1,7 +1,7 @@
-# Build stage only: the image served is the nginx stage below, which does not
-# change. Node 26.15.1 (LTS), pinned by version and by the digest of its
-# multi-platform index, the same as the other VariaMos Node images; Node 16 has
-# been out of support since 2023. The build gives the same files as on Node 16.
+# Build stage only: the image served is the nginx stage below. Node 26.15.1
+# (LTS), pinned by version and by the digest of its multi-platform index, the
+# same as the other VariaMos Node images; Node 16 has been out of support since
+# 2023.
 FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 
 # Set the working directory in the container
@@ -23,12 +23,14 @@ RUN npm ci --ignore-scripts
 # copy source code to /variamos/src folder
 COPY ./ . 
 COPY .env ./ 
-# compile
-RUN npm run build
+# compile, without source maps: they would be served to anyone, and a map
+# deleted afterwards would still be named by the scripts and asset-manifest.json
+RUN GENERATE_SOURCEMAP=false npm run build
 
 
-# Use a lightweight Nginx image as a base image for the production environment
-FROM nginx:alpine
+# Use a lightweight Nginx image as a base image for the production environment,
+# pinned by version and by the digest of its multi-platform index
+FROM nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 
 COPY ./etc/nginx.conf /etc/nginx/conf.d/default.conf
 
