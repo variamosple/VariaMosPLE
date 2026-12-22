@@ -84,6 +84,8 @@ describe('collaborationService (unit / light integration)', () => {
     await collaborationService.setupProjectSync(projId);
     const prov = collaborationService.getProjectProvider(projId) as any;
 
+    // Everyone has left, this client included
+    prov.awareness.getStates().clear();
     prov.emit('sync');
 
     jest.advanceTimersByTime(1000);

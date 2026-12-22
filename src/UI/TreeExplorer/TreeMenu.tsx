@@ -331,7 +331,7 @@ class TreeMenu extends Component<Props, State> {
         productLineId: this.props.projectService.getIdCurrentProductLine()
       };
 
-      treeCollaborationService.syncEditItemOperation(itemData);
+      treeCollaborationService.syncEditItemOperation(itemData, this.props.projectService);
     }
 
     // Guardar proyecto
@@ -551,6 +551,10 @@ class TreeMenu extends Component<Props, State> {
     // PASO 2: Sincronizar operación colaborativa DESPUÉS de eliminar localmente
     if (modelDataForSync && treeCollaborationService.isCollaborationActive()) {
       treeCollaborationService.syncDeleteModelOperation(modelDataForSync, this.props.projectService);
+    } else if (treeCollaborationService.isCollaborationActive()) {
+      // A product line, an application or an adaptation: no operation, but
+      // someone arriving later must not get it back from the shared tree
+      treeCollaborationService.syncCurrentProjectState(this.props.projectService);
     }
   }
 
@@ -695,6 +699,9 @@ class TreeMenu extends Component<Props, State> {
     }
 
     this.props.projectService.renameItemProject(newName);
+
+    // Only now has the project the new name, that someone arriving later reads
+    treeCollaborationService.syncCurrentProjectState(this.props.projectService);
 
     this.registerHistoryEvent({
       modelId: itemType === "model" ? itemId : undefined,
@@ -1088,24 +1095,17 @@ class TreeMenu extends Component<Props, State> {
           });
         }
 
-        // Solo sincronizar las propiedades que no sean el nombre (el nombre ya se sincronizó con renameItemProject)
-        if (!nameChanged || oldValues.description !== newValues.description ||
-          oldValues.author !== newValues.author || oldValues.source !== newValues.source) {
-
-          const itemData = {
-            id: existingModel.id,
-            itemType: 'model',
-            oldValues: oldValues,
-            newValues: newValues,
-            nameAlreadySynced: nameChanged, // Indicar que el nombre ya fue sincronizado
-            type: this.getModelTypeFromContext(),
-            languageName: existingModel.type,
-            languageId: existingModel.languageId,
-            productLineId: this.props.projectService.getIdCurrentProductLine()
-          };
-
-          treeCollaborationService.syncEditItemOperation(itemData);
-        }
+        // The rename above is local only: the name is shared here with the rest
+        treeCollaborationService.syncEditItemOperation({
+          id: existingModel.id,
+          itemType: 'model',
+          oldValues: oldValues,
+          newValues: newValues,
+          type: this.getModelTypeFromContext(),
+          languageName: existingModel.type,
+          languageId: existingModel.languageId,
+          productLineId: this.props.projectService.getIdCurrentProductLine()
+        }, this.props.projectService);
 
       } else if (existingModel) {
         // Aplicar cambios localmente sin sincronización

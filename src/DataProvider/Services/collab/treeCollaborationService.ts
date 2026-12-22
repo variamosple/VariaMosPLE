@@ -81,6 +81,35 @@ class TreeCollaborationService {
   }
 
   /**
+   * Content of a model shared in the room, when someone has edited it there
+   */
+  getSharedModelContent(modelId: string): any {
+    const projectState = this.projectId ? getProjectState(this.projectId) : null;
+    return projectState?.get(`model_${modelId}`)?.get?.("data");
+  }
+
+  /**
+   * Replaces what a former session left in the room (tree and content of the
+   * models) by the project loaded from the server. Only for someone alone.
+   */
+  resetSharedState(projectService: any): void {
+    if (!this.projectId || !this.treeState) {
+      return;
+    }
+
+    Object.keys(this.treeState.toJSON()).forEach((key) =>
+      this.treeState?.delete(key)
+    );
+
+    const projectState = getProjectState(this.projectId);
+    Object.keys(projectState?.toJSON() || {})
+      .filter((key) => key.startsWith("model_"))
+      .forEach((key) => projectState?.get(key)?.delete?.("data"));
+
+    this.syncCurrentProjectState(projectService);
+  }
+
+  /**
    * Sincroniza el estado actual del proyecto al tree colaborativo
    */
   syncCurrentProjectState(projectService: any): void {
@@ -387,7 +416,7 @@ class TreeCollaborationService {
   /**
    * Sincroniza una operación de editar/renombrar elemento
    */
-  syncEditItemOperation(itemData: any): void {
+  syncEditItemOperation(itemData: any, projectService?: any): void {
     if (!this.isInitialized || !this.treeState) {
       return;
     }
@@ -404,6 +433,11 @@ class TreeCollaborationService {
 
     // Agregar la operación a YJS
     this.treeState.set(operation.operationId, operation);
+
+    // Someone arriving later reads the new name in the shared tree
+    if (projectService) {
+      this.updateCurrentStateAfterOperation(projectService);
+    }
   }
 
    // Sincroniza una operación de actualizar scope (Technical Metrics)

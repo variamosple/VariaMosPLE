@@ -19,6 +19,11 @@ import "./TreeExplorer.css";
 import { TreeItem } from "./TreeItem";
 import TreeMenu from "./TreeMenu";
 import treeCollaborationService from "../../DataProvider/Services/collab/treeCollaborationService";
+import {
+  isAloneInProject,
+  waitForProjectSync,
+} from "../../DataProvider/Services/collab/collaborationService";
+import { mergeTreeState } from "../../DataProvider/Services/collab/mergeTreeState";
 
 import { highlight, languages } from "prismjs";
 
@@ -343,37 +348,47 @@ class TreeExplorer extends Component<Props, State> {
       treeSyncMessage: 'Connecting to the collaboration server...'
     });
 
-    // Esperar un poco para que YJS se inicialice
+    const projectId = projectInfo.project.id;
+    // Later than the current event: the room is joined right after it
     setTimeout(async () => {
       try {
+        // Until the room has answered, it looks empty: publishing then would
+        // replace what the others share
+        const synced = await waitForProjectSync(projectId);
+        if (this.props.projectService.getProject()?.id !== projectId) {
+          return;
+        }
+        if (!synced) {
+          throw new Error("The collaboration server did not answer in time");
+        }
+
         // Indicar que se está sincronizando
         this.setState({
           treeSyncStatus: 'syncing',
           treeSyncMessage: 'Synchronizing tree state...'
         });
 
-        const success = await treeCollaborationService.initializeTreeSync(projectInfo.project.id);
+        const success = await treeCollaborationService.initializeTreeSync(projectId);
 
         if (success) {
           // Verificar el estado de la conexión
           const connectionStatus = treeCollaborationService.getConnectionStatus();
           // PASO 1: Determinar fuente de verdad inteligentemente
           const existingTreeState = treeCollaborationService.getExistingTreeState();
-          const localModelsCount = this.countAllModels(this.props.projectService.getProject());
 
-          if (existingTreeState && existingTreeState.productLines && existingTreeState.productLines.length > 0) {
-            // CASO 1: Hay estado colaborativo activo - usarlo como fuente de verdad
+          if (isAloneInProject(projectId)) {
+            // Nobody else: the project of the server is the reference, not
+            // what a former session left in the room
+            treeCollaborationService.resetSharedState(this.props.projectService);
+          } else if (existingTreeState && existingTreeState.productLines && existingTreeState.productLines.length > 0) {
+            // CASO 1: Hay estado colaborativo activo - agregarlo al proyecto de la DB
             this.applyFullTreeState(existingTreeState);
 
             // Sincronizar estado actual después de aplicar
             treeCollaborationService.syncCurrentProjectState(this.props.projectService);
 
-          } else if (localModelsCount > 0) {
-            // CASO 2: No hay estado colaborativo pero sí modelos locales (DB) - usar DB como fuente de verdad
-            treeCollaborationService.syncCurrentProjectState(this.props.projectService);
-
           } else {
-            // CASO 3: Ambos vacíos - proyecto nuevo
+            // CASO 2: No hay estado colaborativo - usar DB como fuente de verdad
             treeCollaborationService.syncCurrentProjectState(this.props.projectService);
           }
 
@@ -465,7 +480,7 @@ class TreeExplorer extends Component<Props, State> {
           });
         }, 10000); // 10 segundos para errores
       }
-    }, 3000); // Esperar 3 segundos para que YJS se conecte
+    }, 0);
   }
 
   // Manejar cambios colaborativos en el tree
@@ -494,32 +509,6 @@ class TreeExplorer extends Component<Props, State> {
         this.forceUpdate();
       }
     }
-  }
-
-  // Función auxiliar para contar todos los modelos en un proyecto
-  countAllModels(project: any): number {
-    let totalModels = 0;
-
-    if (project.productLines) {
-      project.productLines.forEach((pl: any) => {
-        // Contar modelos de scope
-        if (pl.scope?.models) {
-          totalModels += pl.scope.models.length;
-        }
-
-        // Contar modelos de domain engineering
-        if (pl.domainEngineering?.models) {
-          totalModels += pl.domainEngineering.models.length;
-        }
-
-        // Contar modelos de application engineering
-        if (pl.applicationEngineering?.models) {
-          totalModels += pl.applicationEngineering.models.length;
-        }
-      });
-    }
-
-    return totalModels;
   }
 
   // Buscar un modelo por ID en todo el proyecto
@@ -570,194 +559,17 @@ class TreeExplorer extends Component<Props, State> {
 
   // Aplicar estado completo del tree (sincronización inteligente como fuente de verdad)
   applyFullTreeState(treeState: any) {
-    if (!treeState || !treeState.productLines) {
+    const project = this.props.projectService.getProject();
+    if (!project || !treeState?.productLines) {
       return;
     }
 
-    const totalModels = treeState.productLines.reduce((total: number, pl: any) => total + (pl.models?.length || 0), 0);
-    const totalApplications = treeState.productLines.reduce((total: number, pl: any) => total + (pl.applications?.length || 0), 0);
-
-    try {
-      // Obtener el proyecto actual
-      const project = this.props.projectService.getProject();
-      if (!project) {
-        return;
-      }
-
-      // Contar elementos antes de la sincronización
-      const beforeCount = project.productLines?.length || 0;
-      const beforeModelsCount = this.countAllModels(project);
-
-      //  PASO 1: Preservar contenido de modelos existentes antes de limpiar
-      // Crear mapa para preservar contenido de modelos
-      const existingModelsContent = new Map();
-      project.productLines?.forEach(pl => {
-        // Buscar modelos en todas las secciones
-        const allModels = [
-          ...(pl.domainEngineering?.models || []),
-          ...(pl.applicationEngineering?.models || []),
-          ...(pl.scope?.models || [])
-        ];
-
-        allModels.forEach(model => {
-          if (model && model.id && model.elements && model.elements.length > 0) {
-            existingModelsContent.set(model.id, {
-              elements: [...model.elements],
-              relationships: [...(model.relationships || [])],
-              constraints: model.constraints,
-              author: model.author,
-              description: model.description
-            });
-          }
-        });
-      });
-
-      // PASO 2: Limpiar solo estructura (preservando contenido)
-      project.productLines = [];
-
-      // PASO 3: Recrear estructura desde estado colaborativo
-      project.productLines = treeState.productLines.map((plState: any) => {
-        // Crear nueva línea de producto usando el servicio
-        const newPL = this.props.projectService.createLPS(
-          project,
-          plState.name,
-          plState.type,
-          plState.domain
-        );
-
-        // Actualizar el ID para que coincida con el estado colaborativo
-        newPL.id = plState.id;
-        // Sincronizar applications en applicationEngineering
-        if (plState.applications && newPL.applicationEngineering) {
-          newPL.applicationEngineering.applications = plState.applications.map((appState: any) => {
-            const newApp = {
-              id: appState.id,
-              name: appState.name,
-              models: [],
-              adaptations: []
-            };
-
-            // Sincronizar adaptations
-            if (appState.adaptations) {
-              newApp.adaptations = appState.adaptations.map((adaptState: any) => ({
-                id: adaptState.id,
-                name: adaptState.name,
-                models: []
-              }));
-            }
-
-            return newApp;
-          });
-        }
-
-        // Sincronizar models en las diferentes secciones
-        if (plState.models) {
-          plState.models.forEach((modelState: any, modelIndex: number) => {
-            // Determinar dónde colocar el modelo según su tipo
-            if (modelState.type === 'scope' && newPL.scope) {
-              try {
-                const languageName = modelState.languageName || 'default';
-                const languageId = modelState.languageId || 'default';
-
-                const newModel = this.props.projectService.createScopeModel(
-                  project,
-                  languageName,
-                  languageId,
-                  modelState.name,
-                  '',
-                  '',
-                  ''
-                );
-                // Actualizar el ID para que coincida con el estado colaborativo
-                newModel.id = modelState.id;
-
-                //Restaurar contenido preservado si existe
-                const preservedContent = existingModelsContent.get(modelState.id);
-                if (preservedContent) {
-                  newModel.elements = preservedContent.elements;
-                  newModel.relationships = preservedContent.relationships;
-                  newModel.constraints = preservedContent.constraints;
-                  newModel.author = preservedContent.author;
-                  newModel.description = preservedContent.description;
-                }
-              } catch (error) {
-                console.error(`Error creando scope model:`, error);
-              }
-            } else if (modelState.type === 'domainEngineering' && newPL.domainEngineering) {
-              try {
-                const languageName = modelState.languageName || 'default';
-                const languageId = modelState.languageId || 'default';
-
-                const newModel = this.props.projectService.createDomainEngineeringModel(
-                  project,
-                  languageName,
-                  languageId,
-                  modelState.name,
-                  '',
-                  '',
-                  ''
-                );
-                newModel.id = modelState.id;
-
-                // Restaurar contenido preservado si existe
-                const preservedContent = existingModelsContent.get(modelState.id);
-                if (preservedContent) {
-                  newModel.elements = preservedContent.elements;
-                  newModel.relationships = preservedContent.relationships;
-                  newModel.constraints = preservedContent.constraints;
-                  newModel.author = preservedContent.author;
-                  newModel.description = preservedContent.description;
-                }
-
-              } catch (error) {
-                console.error(`Error creando domain engineering model:`, error);
-              }
-            } else if (modelState.type === 'applicationEngineering' && newPL.applicationEngineering) {
-              try {
-                const languageName = modelState.languageName || 'default';
-                const languageId = modelState.languageId || 'default';
-
-                const newModel = this.props.projectService.createApplicationEngineeringModel(
-                  project,
-                  languageName,
-                  languageId,
-                  modelState.name,
-                  '',
-                  '',
-                  ''
-                );
-                newModel.id = modelState.id;
-
-                // 🔧 [FIX] Restaurar contenido preservado si existe
-                const preservedContent = existingModelsContent.get(modelState.id);
-                if (preservedContent) {
-                  newModel.elements = preservedContent.elements;
-                  newModel.relationships = preservedContent.relationships;
-                  newModel.constraints = preservedContent.constraints;
-                  newModel.author = preservedContent.author;
-                  newModel.description = preservedContent.description;
-                }
-
-              } catch (error) {
-                console.error(`Error creando application engineering model:`, error);
-              }
-            } 
-          });
-        }
-
-        return newPL;
-      });
-
-      // Contar elementos después de la sincronización
-      const afterCount = project.productLines?.length || 0;
-      const afterModelsCount = this.countAllModels(project);
-
-      // Forzar actualización de la UI
-      this.forceUpdate();
-    } catch (error) {
-      console.error(`Error aplicando estado completo del tree:`, error);
-    }
+    mergeTreeState(project, treeState, (modelId) =>
+      treeCollaborationService.getSharedModelContent(modelId)
+    );
+    this.forceUpdate();
   }
+
   // Procesar una operación del tree
   processTreeOperation(operation: any) {
     switch (operation.type) {

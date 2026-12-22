@@ -110,6 +110,10 @@ export const setupProjectSync = async (
     const wsProvider = new WebsocketProvider(websocketUrl, projectId, projectDoc);
 
     projectDoc.getMap("projectState");
+
+    // The empty state a client starts with is never sent on: without a
+    // field of its own, everyone would look alone in the room on arrival.
+    wsProvider.awareness?.setLocalStateField("present", true);
     
     wsProvider.on("status", (event) => {
     });
@@ -142,6 +146,29 @@ export const setupProjectSync = async (
   } 
 
   return collaborationData.provider;
+};
+
+/**
+ * Waits until the room of the project has sent its state. False when it did
+ * not within the delay: what the room holds is then unknown.
+ */
+export const waitForProjectSync = async (
+  projectId: string,
+  timeout = 10000
+): Promise<boolean> => {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    if (projectCollaborationData.get(projectId)?.provider.synced) {
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return false;
+};
+
+export const isAloneInProject = (projectId: string): boolean => {
+  const provider = projectCollaborationData.get(projectId)?.provider;
+  return (provider?.awareness?.getStates().size || 0) <= 1;
 };
 
 export const removeProjectDoc = (projectId: string) => {
