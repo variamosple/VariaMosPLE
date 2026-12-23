@@ -1706,7 +1706,8 @@ export default class ProjectService {
     });
     const result = await runQueryFromModel(
       this,
-      "https://app.variamos.com/semantic_translator/query",
+      process.env.REACT_APP_URLSEMANTICTRANSLATOR ||
+        "https://app.variamos.com/semantic_translator/query",
       query_object,
       applicationModel.sourceModelIds[0]
     );
@@ -1745,7 +1746,8 @@ export default class ProjectService {
     });
     const result = await runQueryFromModel(
       this,
-      "https://app.variamos.com/semantic_translator/query",
+      process.env.REACT_APP_URLSEMANTICTRANSLATOR ||
+        "https://app.variamos.com/semantic_translator/query",
       query_object,
       appModel.sourceModelIds[0]
     );
@@ -1787,7 +1789,8 @@ export default class ProjectService {
       });
       const result = await runQueryFromModel(
         this,
-        "https://app.variamos.com/semantic_translator/query",
+        process.env.REACT_APP_URLSEMANTICTRANSLATOR ||
+          "https://app.variamos.com/semantic_translator/query",
         query_object,
         appModel.sourceModelIds[0]
       );
@@ -1914,7 +1917,8 @@ export default class ProjectService {
     });
     const result = await runQuery(
       this,
-      "https://app.variamos.com/semantic_translator/query",
+      process.env.REACT_APP_URLSEMANTICTRANSLATOR ||
+        "https://app.variamos.com/semantic_translator/query",
       query_object,
     );
     const formattedResults = result.map((elem) => [

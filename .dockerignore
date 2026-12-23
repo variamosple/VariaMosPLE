@@ -1,6 +1,6 @@
 # Read by Docker only under this exact name (lowercase d).
-# .env must stay in the context: the Dockerfile copies it, and the deployment
-# writes the build settings in it. The local variants would override it.
+# The Dockerfile writes .env itself (addresses of production, or the ones given
+# as arguments): no .env of the context may change the image.
 .git
 node_modules
 npm-debug.log*
@@ -8,6 +8,7 @@ dist
 build
 coverage
 .stryker-tmp
+.env
 .env.*
 *.pem
 *.key

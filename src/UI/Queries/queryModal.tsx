@@ -38,7 +38,8 @@ export default function QueryModal({
 }: QueryModalProps) {
   const [key, setKey] = useState("query");
   const [translatorEndpoint, setTranslatorEndpoint] = useState(
-    "https://app.variamos.com/semantic_translator/query"
+    process.env.REACT_APP_URLSEMANTICTRANSLATOR ||
+      "https://app.variamos.com/semantic_translator/query"
   );
   const [query, setQuery] = useState("");
   const [queryInProgress, setQueryInProgress] = useState(false);
