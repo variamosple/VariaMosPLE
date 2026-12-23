@@ -16,6 +16,7 @@ import Editor from "react-simple-code-editor";
 //Import the code to run the query
 import { TabContainer, TabContent, TabPane } from "react-bootstrap";
 import ProjectService from "../../Application/Project/ProjectService";
+import { TRANSLATOR_QUERY_URL } from "../../Config";
 import { Query } from "../../Domain/ProductLineEngineering/Entities/Query";
 import {
   hasSemantics,
@@ -38,8 +39,7 @@ export default function QueryModal({
 }: QueryModalProps) {
   const [key, setKey] = useState("query");
   const [translatorEndpoint, setTranslatorEndpoint] = useState(
-    process.env.REACT_APP_URLSEMANTICTRANSLATOR ||
-      "https://app.variamos.com/semantic_translator/query"
+    TRANSLATOR_QUERY_URL
   );
   const [query, setQuery] = useState("");
   const [queryInProgress, setQueryInProgress] = useState(false);

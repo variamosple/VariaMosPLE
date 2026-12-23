@@ -15,3 +15,8 @@ export const Config = {
   },
   LOGIN_URL: process.env.REACT_APP_VARIAMOS_LOGIN_URL || "",
 };
+
+// The semantic translator, called by the queries on the models
+export const TRANSLATOR_QUERY_URL =
+  process.env.REACT_APP_URLSEMANTICTRANSLATOR ||
+  "https://app.variamos.com/semantic_translator/query";
