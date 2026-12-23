@@ -11,6 +11,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
+import { hasOtherScheme } from "./otherScheme";
 
 export const RouterProvider: FC<{ children?: ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
@@ -21,6 +22,10 @@ export const RouterProvider: FC<{ children?: ReactNode }> = ({ children }) => {
 
   const navigateTo = useCallback(
     (url: string, options: any) => {
+      if (hasOtherScheme(url)) {
+        console.warn("Navigation refused: not a web address");
+        return;
+      }
       const basePath = window.location.origin + pathname;
       const newUrl = url.replace(basePath, "");
       if (isAbsoluteUrl(url) && (!url.startsWith(basePath) || !newUrl.startsWith("#"))) {

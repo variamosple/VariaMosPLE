@@ -35,7 +35,7 @@ const post = ADMIN_CLIENT.post as jest.Mock;
 const user = { id: "user-a", name: "A", roles: [] };
 const valid = {
   transactionId: "session-info",
-  data: { user, authToken: "token-a", redirect: "/somewhere" },
+  data: { user, redirect: "/somewhere" },
 };
 const ok = (data: any) => Promise.resolve({ data });
 const httpError = (status: number, data: any) =>
@@ -95,7 +95,6 @@ describe("getSessionInfo", () => {
     expect(get).toHaveBeenCalledTimes(3);
     expect(answer.errorCode).toBeUndefined();
     expect(answer.data?.user).toEqual(user);
-    expect(answer.data?.authToken).toBe("token-a");
     // The redirect of the first answer is not followed again
     expect(answer.data?.redirect).toBeUndefined();
   });
@@ -121,7 +120,7 @@ describe("getSessionInfo", () => {
   });
 
   it("returns the answer of the retry when it succeeds", async () => {
-    const renewed = { ...valid, data: { ...valid.data, authToken: "token-b" } };
+    const renewed = { ...valid, data: { ...valid.data, user: { ...user, name: "B" } } };
     get
       .mockImplementationOnce(() => networkError())
       .mockImplementationOnce(() => ok(renewed));
