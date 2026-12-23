@@ -28,16 +28,18 @@ COPY .env ./
 RUN GENERATE_SOURCEMAP=false npm run build
 
 
-# Use a lightweight Nginx image as a base image for the production environment,
-# pinned by version and by the digest of its multi-platform index
-FROM nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+# The official nginx image without root (SonarCloud docker:S6471): it runs as
+# the nginx user (101), with its pid and temporary files under /tmp. Pinned by
+# version and by the digest of its multi-platform index. Since nginx 1.31.7 it
+# is published under nginx/, no longer under nginxinc/.
+FROM nginx/nginx-unprivileged:1.31.11-alpine@sha256:7ed6972cf804e680256d3dabe6e60e74eb47ea5ca385e9bb82e49d534cc9d6c5
 
 COPY ./etc/nginx.conf /etc/nginx/conf.d/default.conf
 
 # Copy the built React application from the builder stage
 COPY --from=build /app/build /usr/share/nginx/html
 
-# Expose port 80 to the outside world
+# Port of etc/nginx.conf, above 1024: the nginx user can listen on it
 EXPOSE 3000
 
 # Start Nginx when the container runs
