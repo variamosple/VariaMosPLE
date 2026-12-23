@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # The base images are pinned by version and digest in the Dockerfile: each
+  # new version or digest of node:26 and nginx-unprivileged comes as a pull
+  # request. Merging it deploys; .nvmrc and engines follow node by hand
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # Node 26 until Node 28 is LTS
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
