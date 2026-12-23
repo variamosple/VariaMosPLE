@@ -22,7 +22,31 @@ RUN npm ci --ignore-scripts
 
 # copy source code to /variamos/src folder
 COPY ./ . 
-COPY .env ./ 
+
+# One Dockerfile for production and for the development kit
+# (variamos_dev_kit). Without any argument, the image is the production one:
+# the production values are here, in this file, and no .env of the build
+# context is read (.dockerignore). Only addresses are arguments; the source
+# maps, the account, the nginx configuration and the image versions are not.
+# VARIAMOS_ORIGIN: scheme and host of the platform, without a final slash.
+# Nothing calls the restriction service: its address only stays because
+# src/Config.ts reads it.
+ARG VARIAMOS_ORIGIN=https://app.variamos.com
+RUN printf '%s\n' \
+      'REACT_APP_NODE_ENV=production' \
+      'REACT_APP_HOST=127.0.0.1' \
+      "REACT_APP_URLBACKENDLANGUAGE=${VARIAMOS_ORIGIN}/variamos_ms_languages" \
+      'REACT_APP_URLBACKENDRESTRICTION=https://variamos-ms-restrictions2024.azurewebsites.net/' \
+      "REACT_APP_URLVARIAMOSLANGUAGES=${VARIAMOS_ORIGIN}/variamos_languages" \
+      'REACT_APP_URLVARIAMOSDOCUMENTATION=https://www.variamos.com' \
+      'REACT_APP_URLVARIAMOSLANGDOCUMENTATION=https://www.variamos.com' \
+      "REACT_APP_URLVMSPROJECTS=${VARIAMOS_ORIGIN}/vms_projects" \
+      "REACT_APP_VARIAMOS_ADMIN_API_URL=${VARIAMOS_ORIGIN}/variamos_ms_admin/" \
+      "REACT_APP_VARIAMOS_LOGIN_URL=\"${VARIAMOS_ORIGIN}/variamos_admin/#/login\"" \
+      "REACT_APP_WEBSOCKET_URL=ws${VARIAMOS_ORIGIN#http}/yjs/" \
+      "REACT_APP_URLSEMANTICTRANSLATOR=${VARIAMOS_ORIGIN}/semantic_translator/query" \
+      > .env
+
 # compile, without source maps: they would be served to anyone, and a map
 # deleted afterwards would still be named by the scripts and asset-manifest.json
 RUN GENERATE_SOURCEMAP=false npm run build

@@ -2,7 +2,7 @@ import { SessionUser } from "@variamosple/variamos-components";
 import * as alertify from "alertifyjs";
 import { Buffer } from "buffer";
 import { Utils } from "../../Addons/Library/Utils/Utils";
-import { Config } from "../../Config";
+import { Config, TRANSLATOR_QUERY_URL } from "../../Config";
 import {
   getProjectProvider,
   handleCollaborativeProject,
@@ -1706,7 +1706,7 @@ export default class ProjectService {
     });
     const result = await runQueryFromModel(
       this,
-      "https://app.variamos.com/semantic_translator/query",
+      TRANSLATOR_QUERY_URL,
       query_object,
       applicationModel.sourceModelIds[0]
     );
@@ -1745,7 +1745,7 @@ export default class ProjectService {
     });
     const result = await runQueryFromModel(
       this,
-      "https://app.variamos.com/semantic_translator/query",
+      TRANSLATOR_QUERY_URL,
       query_object,
       appModel.sourceModelIds[0]
     );
@@ -1787,7 +1787,7 @@ export default class ProjectService {
       });
       const result = await runQueryFromModel(
         this,
-        "https://app.variamos.com/semantic_translator/query",
+        TRANSLATOR_QUERY_URL,
         query_object,
         appModel.sourceModelIds[0]
       );
@@ -1914,7 +1914,7 @@ export default class ProjectService {
     });
     const result = await runQuery(
       this,
-      "https://app.variamos.com/semantic_translator/query",
+      TRANSLATOR_QUERY_URL,
       query_object,
     );
     const formattedResults = result.map((elem) => [
