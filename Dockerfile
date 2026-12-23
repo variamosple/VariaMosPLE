@@ -39,6 +39,9 @@ COPY ./etc/nginx.conf /etc/nginx/conf.d/default.conf
 # Copy the built React application from the builder stage
 COPY --from=build /app/build /usr/share/nginx/html
 
+# Already the account of the image: written here so that it stays explicit
+USER nginx
+
 # Port of etc/nginx.conf, above 1024: the nginx user can listen on it
 EXPOSE 3000
 
