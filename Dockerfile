@@ -29,14 +29,11 @@ COPY ./ .
 # context is read (.dockerignore). Only addresses are arguments; the source
 # maps, the account, the nginx configuration and the image versions are not.
 # VARIAMOS_ORIGIN: scheme and host of the platform, without a final slash.
-# Nothing calls the restriction service: its address only stays because
-# src/Config.ts reads it.
 ARG VARIAMOS_ORIGIN=https://app.variamos.com
 RUN printf '%s\n' \
       'REACT_APP_NODE_ENV=production' \
       'REACT_APP_HOST=127.0.0.1' \
       "REACT_APP_URLBACKENDLANGUAGE=${VARIAMOS_ORIGIN}/variamos_ms_languages" \
-      'REACT_APP_URLBACKENDRESTRICTION=https://variamos-ms-restrictions2024.azurewebsites.net/' \
       "REACT_APP_URLVARIAMOSLANGUAGES=${VARIAMOS_ORIGIN}/variamos_languages" \
       'REACT_APP_URLVARIAMOSDOCUMENTATION=https://www.variamos.com' \
       'REACT_APP_URLVARIAMOSLANGDOCUMENTATION=https://www.variamos.com' \

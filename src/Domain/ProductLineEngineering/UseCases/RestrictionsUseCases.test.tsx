@@ -5,7 +5,6 @@ import {mockReturnedValue} from "../../../mockReturnedValue";
 import {Element} from "../Entities/Element";
 import {Relationship} from "../Entities/Relationship";
 import {Model} from "../Entities/Model";
-import RestrictionService from "../../../DataProvider/Services/restrictionService";
 
 
 afterEach(() => {
@@ -72,14 +71,14 @@ describe('all methods should work', ()=>{
     //Mocks
     // @ts-ignore
     jest.spyOn(LanguageUseCases.prototype, "getLanguagesDetail").mockImplementation(() => mockReturnedValue);
-    const logSpy = jest.spyOn(console, 'log')
-    const applyRestrictionMock = jest.spyOn(RestrictionService.prototype, "applyRestriction");
     //Variables
     let restrictionsUseCases = new RestrictionsUseCases();
     let languageUseCases = new LanguageUseCases();
     // @ts-ignore
     let languages: any = languageUseCases.getLanguagesDetail().data;
-    let element: Element[]=[]
+    // One more than the maximum of the language (2)
+    let element = [1, 2, 3].map(() => ({ type: 'RootFeatureForTest' })) as Element[]
+    const callback = jest.fn()
     let relationShip: Relationship[] = [] 
     let model = new Model('Model Id','Model Name','Type','LanguageType','Description','Author','Source',element, relationShip, "Type Engineering")
     let languageByName: Language = languageUseCases.getLanguageByName(
@@ -90,12 +89,12 @@ describe('all methods should work', ()=>{
 
     //
     // //ACT
-    restrictionsUseCases.applyRestrictions(()=>{console.log('check');},model,restrictions)
+    restrictionsUseCases.applyRestrictions(callback, model, restrictions)
 
     //ASSERT
-    expect(logSpy).toHaveBeenCalledTimes(1)
-    expect(logSpy).toHaveBeenCalledWith()
-    expect(applyRestrictionMock).toHaveBeenCalledTimes(1)
+    // Decided in the browser: no service is called
+    expect(callback).toHaveBeenCalledTimes(1)
+    expect(callback.mock.calls[0][0].data.state).toBe('DENIED')
   });
 
 })
