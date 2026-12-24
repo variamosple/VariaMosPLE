@@ -1,9 +1,6 @@
 import { Model } from "../Entities/Model";
-import RestrictionService from "../../../DataProvider/Services/restrictionService";
 
 export default class RestrictionsUseCases {
-  private restrictionService: RestrictionService = new RestrictionService();
-
   getRestrictions(language: any): any {
     let restrictions: any = [];
 
