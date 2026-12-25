@@ -1768,10 +1768,19 @@ export default class ProjectService {
     const appModels = this.project.productLines[0].applicationEngineering.applications.flatMap(app => {
       return app.models.filter(model => model.sourceModelIds && model.sourceModelIds[0] === domainModel.id);
     });
-    const domainElementsBackup = JSON.stringify(domainModel.elements);
-    appModels.forEach(async appModel => {
+    // One request at a time: the gateway refuses (429) more than three requests
+    // to the solver at once from one address.
+    for (const appModel of appModels) {
+      // The selection is written in a copy: the project stays as the user
+      // leaves it, and what they change while the solver works is kept.
+      const project: Project = JSON.parse(JSON.stringify(this.project));
+      const domainModelCopy = this.findModelById(project, domainModel.id);
+      if (!domainModelCopy) {
+        // Another project was opened, or the model was deleted meanwhile.
+        return;
+      }
       const getAppFeaturesId = appModel.elements.map(element => element.name)
-      domainModel.elements
+      domainModelCopy.elements
         .forEach((domElement) => {
           if (domElement.type === "ConcreteFeature" || domElement.type === "RootFeature") {
             if (getAppFeaturesId.includes(domElement.name)) {
@@ -1789,11 +1798,10 @@ export default class ProjectService {
         this,
         TRANSLATOR_QUERY_URL,
         query_object,
-        appModel.sourceModelIds[0]
+        appModel.sourceModelIds[0],
+        project
       );
       appModel.inconsistent = !result;
-      domainModel.elements = JSON.parse(domainElementsBackup);
-      this.raiseEventUpdateProject(this._project, domainModel.id);
 
       if (result) {
         alertify.success(`${appModel.name} is consistent with the domain model.`, 0);
@@ -1803,7 +1811,8 @@ export default class ProjectService {
         appModel.consistencyError = errorMessage;
         alertify.error(errorMessage, 0);
       }
-    })
+      this.raiseEventUpdateProject(this._project, domainModel.id);
+    }
   }
   async getCatalogData(): Promise<Array<{ Property: string; Value: string }>> {
     try {
