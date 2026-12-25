@@ -10,6 +10,8 @@ import mx from "../MxGEditor/mxgraph";
 type QueryResultProps = {
   index: number;
   result: object | Array<any> | boolean;
+  // Set when the time limit of the solver cut the answer
+  notice?: string | null;
   projectService: ProjectService;
   onVisualize: any;
 };
@@ -33,6 +35,7 @@ function hasFailedIterationResult(
 export default function QueryResult({
   index,
   result,
+  notice,
   projectService,
   onVisualize,
 }: QueryResultProps) {
@@ -151,6 +154,18 @@ export default function QueryResult({
             )}
           </td>
         </tr>
+
+        {notice && (
+          <tr>
+            <td
+              colSpan={2}
+              className="text-center p-1 border border-secondary-subtle"
+              role="note"
+            >
+              {notice}
+            </td>
+          </tr>
+        )}
 
         {Array.isArray(visibleResults) && (
           <tr>

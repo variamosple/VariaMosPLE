@@ -70,11 +70,37 @@ export function queryErrorMessage(error: any): string {
   return typeof message === "string" && message ? message : "something went wrong ...";
 }
 
-export function runQuery(
+export type QueryAnswer = {
+  content: any;
+  // False when the time limit of the translator cut the answer: a part of the
+  // solutions, or an optimum that is not proven.
+  complete: boolean;
+};
+
+// What to tell the user about an answer cut by the time limit.
+export function incompleteAnswerMessage(query: Query, content: any): string {
+  if (query.operation === "optimize") {
+    return "Best solution found so far: the solver reached its time limit before proving it optimal.";
+  }
+  const count = Array.isArray(content) ? content.length : 1;
+  return `At least ${count} ${count === 1 ? "solution" : "solutions"}: the solver reached its time limit before listing them all.`;
+}
+
+export async function runQuery(
   projectService: ProjectService,
   translatorEndpoint: string,
   query: Query
 ) {
+  const answer = await runQueryWithStatus(projectService, translatorEndpoint, query);
+  return answer ? answer.content : null;
+}
+
+// The answer with its status; null when the query was not sent or failed.
+export function runQueryWithStatus(
+  projectService: ProjectService,
+  translatorEndpoint: string,
+  query: Query
+): Promise<QueryAnswer | null> {
   // We must build the request body both from the query and the project
   // information.
 
@@ -98,7 +124,8 @@ export function runQuery(
     .post(translatorEndpoint, { data })
     .then((response) => {
       alertify.success("request successful ...");
-      return response.data.data.content;
+      const { content, complete } = response.data.data;
+      return { content, complete: complete !== false };
     })
     .catch((error) => {
       alertify.error(queryErrorMessage(error));
