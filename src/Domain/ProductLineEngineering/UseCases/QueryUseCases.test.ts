@@ -1,7 +1,7 @@
 //@ts-nocheck
 import axios from "axios";
 import * as alertify from "alertifyjs";
-import { runQuery } from "./QueryUseCases";
+import { incompleteAnswerMessage, runQuery, runQueryWithStatus } from "./QueryUseCases";
 import { Query } from "../Entities/Query";
 
 jest.mock("axios");
@@ -89,5 +89,33 @@ describe("runQuery", () => {
     await runQuery(projectService({ selected: "model-1" }), "/query", getCode());
 
     expect(alertify.error).toHaveBeenCalledWith("something went wrong ...");
+  });
+});
+
+describe("runQueryWithStatus", () => {
+  const nsolve = new Query({ solver: "minizinc", operation: "nsolve", operation_n: 10 });
+  const answer = (data) => axios.post.mockResolvedValueOnce({ data: { data } });
+
+  test("tells an answer cut by the time limit from a complete one", async () => {
+    answer({ content: [{}, {}], complete: false, status: "timeout" });
+    expect(await runQueryWithStatus(projectService({ selected: "model-1" }), "/query", nsolve))
+      .toEqual({ content: [{}, {}], complete: false });
+
+    answer({ content: [{}, {}] });
+    expect(await runQueryWithStatus(projectService({ selected: "model-1" }), "/query", nsolve))
+      .toEqual({ content: [{}, {}], complete: true });
+  });
+
+  test("runQuery still gives the content alone, false included", async () => {
+    answer({ content: false });
+    expect(await runQuery(projectService({ selected: "model-1" }), "/query", nsolve)).toBe(false);
+  });
+
+  test("says how many solutions are known, or that the optimum is not proven", () => {
+    const optimize = new Query({ solver: "minizinc", operation: "optimize" });
+    expect(incompleteAnswerMessage(nsolve, [{}, {}, {}])).toBe(
+      "At least 3 solutions: the solver reached its time limit before listing them all.");
+    expect(incompleteAnswerMessage(nsolve, [{}])).toMatch(/^At least 1 solution:/);
+    expect(incompleteAnswerMessage(optimize, {})).toMatch(/^Best solution found so far:/);
   });
 });

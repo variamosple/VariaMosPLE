@@ -12,6 +12,7 @@ import "prism-themes/themes/prism-vsc-dark-plus.css";
 import { highlight, languages } from "prismjs";
 import "prismjs/components/prism-lisp";
 import Editor from "react-simple-code-editor";
+import * as alertify from "alertifyjs";
 
 //Import the code to run the query
 import { TabContainer, TabContent, TabPane } from "react-bootstrap";
@@ -20,7 +21,8 @@ import { TRANSLATOR_QUERY_URL } from "../../Config";
 import { Query } from "../../Domain/ProductLineEngineering/Entities/Query";
 import {
   hasSemantics,
-  runQuery,
+  incompleteAnswerMessage,
+  runQueryWithStatus,
   sanitizeConcreteSemantics,
   syncConcreteSemantics,
   syncSemantics,
@@ -66,7 +68,10 @@ export default function QueryModal({
   }, [savedQueries]);
 
   useEffect(() => {
-    localStorage.setItem("currentResults", JSON.stringify(results));
+    localStorage.setItem(
+      "currentResults",
+      JSON.stringify(results.map(({ result }) => result))
+    );
   }, [results]);
 
   //Handle setting the value of the endpoint
@@ -81,8 +86,8 @@ export default function QueryModal({
     setQuery(event.target.value);
   };
 
-  const populateResultsTab = (results) => {
-    setResults((prevResults) => [...prevResults, results]);
+  const populateResultsTab = (result, notice: string | null) => {
+    setResults((prevResults) => [...prevResults, { result, notice }]);
   };
 
   const handleSyncSemantics = async () => {
@@ -117,11 +122,12 @@ export default function QueryModal({
     setResultsReady(false);
     console.log("Submit query", translatorEndpoint, query);
     const query_object = new Query(JSON.parse(query));
-    const result = await runQuery(
+    const answer = await runQueryWithStatus(
       projectService,
       translatorEndpoint,
       query_object
     );
+    const result = answer ? answer.content : null;
     console.log("Result", result);
     //Populate the results tab
     if (
@@ -131,7 +137,12 @@ export default function QueryModal({
     ) {
       console.log("Populating results tab with ", result);
       console.log("Query object", query_object);
-      populateResultsTab(result);
+      const notice =
+        answer.complete ? null : incompleteAnswerMessage(query_object, result);
+      if (notice) {
+        alertify.warning(notice);
+      }
+      populateResultsTab(result, notice);
       setResultsReady(true);
     }
     setQueryInProgress(false);
@@ -252,11 +263,12 @@ export default function QueryModal({
             title="Results"
           // disabled={!resultsReady}
           >
-            {results.map((result, index) => (
+            {results.map(({ result, notice }, index) => (
               <QueryResult
                 key={index}
                 index={index}
                 result={result}
+                notice={notice}
                 projectService={projectService}
                 onVisualize={queryResult_onVisualize}
               />
