@@ -5,6 +5,7 @@ import { Query } from "../Entities/Query";
 import { slugify } from "../../../Addons/Library/Utils/Utils";
 import ProjectUseCases from "./ProjectUseCases";
 import { Element } from "../Entities/Element";
+import { Project } from "../Entities/Project";
 import { Property } from "../Entities/Property";
 
 export function syncSemantics(
@@ -112,6 +113,7 @@ export function runQueryFromModel(
   translatorEndpoint: string,
   query: Query,
   modelSelectedId: string,
+  project: Project = projectService.project,
 ) {
   // We must build the request body both from the query and the project
   // information.
@@ -127,7 +129,7 @@ export function runQueryFromModel(
     query: query,
     modelSelectedId: modelSelectedId,
     transactionId: projectService.generateId(),
-    project: projectService.project,
+    project: project,
     input: "vmos"
   };
   alertify.success("request sent ...");
