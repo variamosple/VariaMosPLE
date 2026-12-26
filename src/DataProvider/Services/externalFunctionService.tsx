@@ -27,6 +27,12 @@ export default class ExternalFuntionService {
             responseAPISuccess.data
           );
           callback(externalFunctions);
+        })
+        .catch((error) => {
+          // Refused (404 when the access to the language was removed) or no
+          // answer: no function to offer.
+          console.log("Something wrong in getExternalFunctions Service: " + error);
+          callback([]);
         });
     } catch (error) {
       console.log("Something wrong in getExternalFunctions Service: " + error);

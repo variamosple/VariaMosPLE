@@ -67,6 +67,7 @@ export default class ProjectService {
   private _environment: string = Config.NODE_ENV;
   private _languages: any = this.getLanguagesByUser();
   private _externalFunctions: ExternalFuntion[] = [];
+  private _externalFunctionsRequest = 0;
   private _project: Project = this.createProject("");
   private _projectInformation: ProjectInformation;
   private _isProjectLoaded: boolean = false;
@@ -232,8 +233,18 @@ export default class ProjectService {
     let language = this._languages.filter(
       (language) => language.name == languageName
     );
+    // Emptied first: the functions of the model selected before must not stay
+    // when the languages service refuses these ones or does not answer. Only
+    // the answer for the last selected model counts.
+    this._externalFunctions = [];
+    const request = ++this._externalFunctionsRequest;
     let callback = function (data: any) {
-      me._externalFunctions = data;
+      if (request === me._externalFunctionsRequest) {
+        me._externalFunctions = data;
+        // The menu of the tree is often open before the answer: it draws the
+        // functions when they arrive.
+        me.raiseEventUpdateSelected(me.treeItemSelected);
+      }
     };
     if (language) {
       if (language.length > 0) {
