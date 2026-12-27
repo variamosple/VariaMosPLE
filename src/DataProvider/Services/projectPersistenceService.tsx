@@ -133,6 +133,17 @@ export default class ProjectPersistenceService {
     }
   }
 
+  /** The project, for a caller that must know why it could not be read. */
+  async fetchProject(projectId: string): Promise<ProjectInformation> {
+    const res = await PROJECTS_CLIENT.get("/getProject", {
+      params: { project_id: projectId },
+    });
+    if (res.data?.message?.includes("Error") || !res.data?.data?.project) {
+      throw new Error(JSON.stringify(res.data));
+    }
+    return res.data.data.project;
+  }
+
   addConfiguration(
     user: string,
     projectInformation: ProjectInformation,

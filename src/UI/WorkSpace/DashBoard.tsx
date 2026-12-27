@@ -1,8 +1,8 @@
 import { useSession } from "@variamosple/variamos-components";
-import { FC, useEffect } from "react";
+import { FC, useEffect, useState } from "react";
 import { Pane, ResizablePanes } from "resizable-panes-react";
 import ProjectService from "../../Application/Project/ProjectService";
-import { dropTabCopyOfAnotherUser } from "../../Application/Project/TabCopy";
+import { dropTabCopyOfAnotherUser, TabCopyChoice } from "../../Application/Project/TabCopy";
 import Layout from "../../core/components/Layout";
 import useWindowDimensions from "../../core/hooks/useWindowDimensions ";
 import DiagramEditor from "../DiagramEditor/DiagramEditor";
@@ -11,6 +11,7 @@ import ProjectManagement from "../ProjectManagement/ProjectManagement";
 import TreeExplorer from "../TreeExplorer/TreeExplorer";
 import "./DashBoard.css";
 import ModelRenderer from "./ModelRenderer";
+import RestorePrompt from "./RestorePrompt";
 
 // One service for the page, outside the component: when the session check
 // unmounts the editor for a moment, the project in memory is kept. Created
@@ -29,6 +30,7 @@ const DashBoard: FC<unknown> = () => {
   const projectService: ProjectService = getProjectService();
   const { width } = useWindowDimensions();
   const { isAccountChanged } = useSession();
+  const [copyChoice, setCopyChoice] = useState<TabCopyChoice>();
 
   useEffect(() => {
     projectService.setAccountChanged(isAccountChanged);
@@ -42,8 +44,15 @@ const DashBoard: FC<unknown> = () => {
     const init = async () => {
       try{
         await projectService.initUser();
+        const userId = projectService.getSessionUserId();
+        // Without a known user, the copy of the tab cannot be checked
+        if (!userId) {
+          projectService.keepTabCopy();
+          return;
+        }
         // The copy of the tab belongs to the user who wrote it
-        dropTabCopyOfAnotherUser(projectService.getSessionUserId());
+        dropTabCopyOfAnotherUser(userId);
+        projectService.dropUnreadableTabCopy();
         // Si es Guest, crear proyecto por defecto
         if (projectService.isGuessUser()) {
           let project = projectService.createProject("My project");
@@ -54,10 +63,10 @@ const DashBoard: FC<unknown> = () => {
           // Cambiar estado a cargado
           projectService.setProjectLoaded(true);
         } else {
-          // The copy left in the tab is now known to be this user's
-          projectService.loadProject(projectService.project);
           // Si no es guest, mantener estado de no cargado (Por Defecto)
           projectService.setProjectLoaded(false);
+          // The copy left in the tab is now known to be this user's
+          setCopyChoice(await projectService.restoreTabCopy());
         }
       }catch(error){
         console.error("Error initializing project service", error);
@@ -74,6 +83,9 @@ const DashBoard: FC<unknown> = () => {
       <div className="w-100 h-100">
       <ModelRenderer projectService={projectService} />
       </div>
+      {copyChoice && (
+        <RestorePrompt choice={copyChoice} onDone={() => setCopyChoice(undefined)} />
+      )}
     </Layout>
   );
 };

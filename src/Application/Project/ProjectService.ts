@@ -28,7 +28,15 @@ import { Relationship } from "../../Domain/ProductLineEngineering/Entities/Relat
 import LanguageUseCases from "../../Domain/ProductLineEngineering/UseCases/LanguageUseCases";
 import ProjectPersistenceUseCases from "../../Domain/ProductLineEngineering/UseCases/ProjectPersistenceUseCases";
 import { applicationModels, checkedContent, projectToCheck, sourceModelOf } from "./ConsistencyCheck";
-import { writeTabCopyAuthor } from "./TabCopy";
+import {
+  clearTabCopy,
+  readTabCopy,
+  readTabCopyOrigin,
+  TAB_COPY_KEY,
+  TabCopyChoice,
+  writeTabCopyAuthor,
+  writeTabCopyOrigin,
+} from "./TabCopy";
 import { RoleEnum } from "../../Domain/ProductLineEngineering/Enums/roleEnum";
 import {
   ModelLookupResult,
@@ -47,6 +55,10 @@ import { ProjectEventArg } from "./Events/ProjectEventArg";
 import { SelectedElementEventArg } from "./Events/SelectedElementEventArg";
 import { SelectedModelEventArg } from "./Events/SelectedModelEventArg";
 import { UpdatedElementEventArg } from "./Events/UpdatedElementEventArg";
+
+const COPY_UNREADABLE = "The copy of your project in this tab could not be read. Open your project again.";
+const COPY_KEPT = "The project could not be opened. Your copy is kept in this tab: reload the page to try again.";
+const NOT_A_PROJECT = "This file could not be read as a VariaMos project.";
 
 
 export default class ProjectService {
@@ -76,6 +88,11 @@ export default class ProjectService {
   private _projectInformation: ProjectInformation;
   private _isProjectLoaded: boolean = false;
   private _isAccountChanged: boolean = false;
+  // What the server holds of the open project, at the last open or save
+  private _serverState?: { projectId: string; content: string };
+  // Set while the copy of the tab waits to be brought back: nothing may
+  // overwrite it until another project is opened
+  private _isTabCopyHeld: boolean = false;
   private treeItemSelected: string = "";
   private treeIdItemSelected: string = "";
   private productLineSelected: number = 0;
@@ -132,6 +149,9 @@ export default class ProjectService {
 
   public setProjectLoaded(value: boolean): void {
     this._isProjectLoaded = value;
+    if (value) {
+      this._isTabCopyHeld = false;
+    }
   }
 
   /**
@@ -803,7 +823,8 @@ export default class ProjectService {
   createNewProject(projectName: string, productLineName: string, type: string, domain: string) {
     let project = this.projectManager.createProject(projectName);
     this.createLPS(project, productLineName, type, domain);
-    this._isProjectLoaded = true;
+    this._serverState = undefined;
+    this.setProjectLoaded(true);
     return project;
   }
 
@@ -820,10 +841,22 @@ export default class ProjectService {
   importProject(file: string | undefined): void {
     console.log(file);
     if (file) {
-      this._project = Object.assign(this._project, JSON.parse(file));
+      let imported: any;
+      try {
+        imported = JSON.parse(file);
+      } catch {
+        imported = null;
+      }
+      if (!Array.isArray(imported?.productLines)) {
+        alert(NOT_A_PROJECT);
+        return;
+      }
+      // On a new project: nothing of the one open before stays in it
+      this._project = Object.assign(this.projectManager.createProject(""), imported);
       this.checkedContents.clear();
       this._projectInformation = new ProjectInformation(null, null, this._project.name, null, false, null, null, null, new Date(), false);
-      this._isProjectLoaded = true;
+      this._serverState = undefined;
+      this.setProjectLoaded(true);
     }
     this.raiseEventUpdateProject(this._project, null);
   }
@@ -851,23 +884,7 @@ export default class ProjectService {
     console.log("abro projecto en project service", user);
 
     let openProjectInServerSuccessCallback = async (projectInformation: ProjectInformation) => {
-      me._project = projectInformation.project;
-      me.checkedContents.clear();
-      me._projectInformation = projectInformation;
-      me._currentModel = null;
-      me._isProjectLoaded = true;
-
-      if (projectInformation.id && me._project) {
-        me._project.id = projectInformation.id;
-      }
-
-      if (template) {
-        me._projectInformation.id = null;
-        me._projectInformation.template = false;
-      }
-      me.raiseEventUpdateProject(me._project, null);
-
-      me.handleCollaborativeProject(me._project.id, projectInformation)
+      me.showServerProject(projectInformation, template);
     }
 
     let openProjectInServerErrorCallback = (e) => {
@@ -875,6 +892,122 @@ export default class ProjectService {
     }
 
     this.projectPersistenceUseCases.openProject(user, projectId, openProjectInServerSuccessCallback, openProjectInServerErrorCallback);
+  }
+
+  /** Shows a project of the server, or the changes restored over it. */
+  private showServerProject(projectInformation: ProjectInformation, template: boolean, restored?: Project): void {
+    const saved = projectInformation.project;
+    if (projectInformation.id && saved) {
+      saved.id = projectInformation.id;
+    }
+    // A template is opened as a new project: it has no origin
+    this._serverState = template || !projectInformation.id
+      ? undefined
+      : { projectId: projectInformation.id, content: JSON.stringify(saved) };
+    if (restored) {
+      restored.id = projectInformation.id;
+      projectInformation.project = restored;
+    }
+
+    this._project = projectInformation.project;
+    this.checkedContents.clear();
+    this._projectInformation = projectInformation;
+    this._currentModel = null;
+    this._isProjectLoaded = true;
+    this._isTabCopyHeld = false;
+
+    if (template) {
+      this._projectInformation.id = null;
+      this._projectInformation.template = false;
+    }
+    this.raiseEventUpdateProject(this._project, null);
+
+    this.handleCollaborativeProject(this._project.id, projectInformation)
+  }
+
+  /** Shows the copy of the tab as a project the server does not know. */
+  private showCopy(copy: any): void {
+    this._project = Object.assign(this.projectManager.createProject(""), copy);
+    this.checkedContents.clear();
+    this._projectInformation = undefined;
+    this._serverState = undefined;
+    this.setProjectLoaded(true);
+    this.writeTabCopy();
+    this.raiseEventUpdateProject(this._project, null);
+  }
+
+  /** A copy that cannot be read is removed: it would stop the page. */
+  dropUnreadableTabCopy(): void {
+    try {
+      readTabCopy();
+    } catch {
+      clearTabCopy();
+      alert(COPY_UNREADABLE);
+    }
+  }
+
+  /** The user is unknown: the copy is neither shown nor overwritten. */
+  keepTabCopy(): void {
+    if (sessionStorage.getItem(TAB_COPY_KEY)) {
+      this._isTabCopyHeld = true;
+      alert(COPY_KEPT);
+    }
+  }
+
+  /**
+   * Brings back the copy of the tab, once it is known to belong to this user.
+   * A project of the server is read again, for its current content and role.
+   * Returns the choice to offer when the copy holds changes it does not.
+   */
+  async restoreTabCopy(): Promise<TabCopyChoice | undefined> {
+    const copy = readTabCopy();
+    if (!copy) {
+      return undefined;
+    }
+    const { project, origin } = copy;
+    if (!origin) {
+      if (project.productLines.length > 0) {
+        this.showCopy(project);
+      }
+      return undefined;
+    }
+
+    this._isTabCopyHeld = true;
+    let saved: ProjectInformation;
+    try {
+      saved = await this.projectPersistenceUseCases.fetchProject(origin.projectId);
+    } catch (error) {
+      const status = (error as any)?.response?.status;
+      // Another project may have been opened while waiting
+      if (this._isTabCopyHeld) {
+        if (status === 403 || status === 404) {
+          this.showCopy(project);
+        } else {
+          alert(COPY_KEPT);
+        }
+      }
+      return undefined;
+    }
+    if (!this._isTabCopyHeld) {
+      return undefined;
+    }
+
+    if (saved.project) {
+      saved.project.id = saved.id;
+    }
+    if (!origin.changedAt || JSON.stringify(project) === JSON.stringify(saved.project)) {
+      this.showServerProject(saved, false);
+      return undefined;
+    }
+    return {
+      projectName: saved.name,
+      changedAt: origin.changedAt,
+      restore: () => this.showServerProject(saved, false, project),
+      openSaved: () => {
+        this.showServerProject(saved, false);
+        this.writeTabCopy();
+      },
+    };
   }
 
   regenerateIds = () => {
@@ -904,6 +1037,7 @@ export default class ProjectService {
     this.dropStaleVerdicts();
     projectInformation.project = this._project;
     const isNew = !projectInformation.id;
+    const sent = JSON.stringify(this._project);
 
     let sc = (e) => {
       // The service gives the creator of a project this role, and only
@@ -912,6 +1046,11 @@ export default class ProjectService {
         e.role = RoleEnum.OWNER;
       }
       me._projectInformation = e;
+      // Unless another project was opened while the answer was on its way
+      if (e.project === me._project) {
+        me._serverState = { projectId: e.id, content: sent };
+        me.writeTabCopy();
+      }
       if (successCallback) {
         successCallback(e);
       }
@@ -1037,8 +1176,29 @@ export default class ProjectService {
 
   saveProject(): void {
     this.dropStaleVerdicts();
+    this.writeTabCopy();
+  }
+
+  private writeTabCopy(): void {
+    if (this._isTabCopyHeld) {
+      return;
+    }
+    const previous = sessionStorage.getItem(TAB_COPY_KEY);
     this.projectManager.saveProject(this._project);
     writeTabCopyAuthor(this.user?.id);
+
+    if (!this._serverState) {
+      writeTabCopyOrigin(null);
+      return;
+    }
+    const content = sessionStorage.getItem(TAB_COPY_KEY);
+    const { projectId } = this._serverState;
+    // The time of the change stays while the content does
+    const since = content === previous ? readTabCopyOrigin()?.changedAt : null;
+    writeTabCopyOrigin({
+      projectId,
+      changedAt: content === this._serverState.content ? null : since ?? new Date().toISOString(),
+    });
   }
 
   deleteProject(): void {
