@@ -1232,7 +1232,7 @@ export default class ProjectService {
     }
     // Once for all the cells of the same gesture or rendering
     this._isChangeNoted = true;
-    Promise.resolve().then(() => {
+    queueMicrotask(() => {
       this._isChangeNoted = false;
       this.refreshSaveState();
     });
