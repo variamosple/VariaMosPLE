@@ -7,6 +7,22 @@
 export const TAB_COPY_KEY = "Project";
 export const TAB_COPY_AUTHOR_KEY = "ProjectAuthor";
 export const TAB_COPY_ORIGIN_KEY = "ProjectOrigin";
+export const TAB_COPY_UNSAVED_KEY = "ProjectUnsaved";
+
+/**
+ * Whether the copy, of a project the server does not know, holds work that was
+ * not downloaded. A copy that does not say holds some.
+ */
+export function writeTabCopyUnsaved(unsaved: boolean): void {
+  sessionStorage.setItem(TAB_COPY_UNSAVED_KEY, String(unsaved));
+}
+
+export function isTabCopyUnsaved(): boolean {
+  return (
+    sessionStorage.getItem(TAB_COPY_KEY) !== null &&
+    sessionStorage.getItem(TAB_COPY_UNSAVED_KEY) !== "false"
+  );
+}
 
 export interface TabCopyOrigin {
   projectId: string;
@@ -60,6 +76,7 @@ export function clearTabCopy(): void {
   sessionStorage.removeItem(TAB_COPY_KEY);
   sessionStorage.removeItem(TAB_COPY_AUTHOR_KEY);
   sessionStorage.removeItem(TAB_COPY_ORIGIN_KEY);
+  sessionStorage.removeItem(TAB_COPY_UNSAVED_KEY);
 }
 
 /**

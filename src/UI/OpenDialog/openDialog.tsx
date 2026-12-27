@@ -195,6 +195,9 @@ export default function OpenDialog({
     e.preventDefault();
     let projectId = e.target.attributes["data-id"].value;
     let template = JSON.parse(e.target.attributes["data-template"].value);
+    if (!projectService.confirmReplace()) {
+      return;
+    }
     projectService.openProjectInServer(projectId, template);
     handleCloseCallback();
   }
@@ -311,6 +314,10 @@ export default function OpenDialog({
   const uploadInput_onChange = (e) => {
     var uploadInput = e.target;
     var file = uploadInput.files[0]; // Get the selected file
+    if (file && !projectService.confirmReplace()) {
+      uploadInput.value = "";
+      return;
+    }
     if (file) {
       // Create a FileReader object
       var reader = new FileReader();

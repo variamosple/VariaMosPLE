@@ -1,4 +1,19 @@
-// What a failed save says to the person who saved.
+// What the editor says about the open project and the server: whether it holds
+// changes that would be lost, and why the last save did not go through.
+
+export interface SaveState {
+  message: string;
+  tone: "muted" | "warning" | "danger";
+  /** True while closing the page would lose work. */
+  holdsUnsaved: boolean;
+}
+
+export const SAVED = "All changes saved";
+export const UNSAVED = "Unsaved changes";
+export const NEVER_SAVED = "Not saved yet";
+export const SAVING = "Saving…";
+export const NOT_DOWNLOADED = "Changes not downloaded";
+export const CONFIRM_REPLACE = "This project has unsaved changes. Continue and lose them?";
 
 const KEPT = " Your changes are kept in this tab.";
 

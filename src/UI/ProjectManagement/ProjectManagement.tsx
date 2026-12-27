@@ -94,6 +94,9 @@ class ProjectManagement extends Component<Props, State> {
 
   //This gets called by the upload project modal.
   importProject() {
+    if (!this.props.projectService.confirmReplace()) {
+      return;
+    }
     this.props.projectService.importProject(this.state.importProject);
     document.getElementById("list-iProject-list")?.classList.remove("active");
     document.getElementById("list-iProject")?.classList.remove("active");

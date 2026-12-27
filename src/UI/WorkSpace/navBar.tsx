@@ -9,6 +9,7 @@ import { SessionUser } from "@variamosple/variamos-components";
 import { FaHistory } from "react-icons/fa";
 import "./NavBar.css";
 import GlobalHistoryPanel from "../HistoryProject/GlobalHistoryPanel";
+import SaveStatus from "./SaveStatus";
 import { RoleEnum } from "../../Domain/ProductLineEngineering/Enums/roleEnum";
 
 interface Props {
@@ -531,8 +532,7 @@ class navBar extends Component<Props, State> {
             Project Management
           </button>
         </div>
-        <div>
-        </div>
+        <SaveStatus projectService={this.props.projectService} />
         <div>
           {!this.state.show_save_modal ? (
             null

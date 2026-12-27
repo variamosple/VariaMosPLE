@@ -4354,6 +4354,8 @@ export default class MxGEditor extends Component<Props, State> {
 
 
   syncModelChanges() {
+    // In collaboration or not: the change is not saved yet
+    this.props.projectService.noteChange();
     const projectId = this.props.projectService.getProject().id;
 
     if (this.state.isCollaborative && projectId && this.currentModel && !this.isRemoteChange && !this.isInitialLoad) {

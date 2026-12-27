@@ -439,3 +439,66 @@ describe("When another account signs in from another tab", () => {
     expect(alertSpy).not.toHaveBeenCalled();
   });
 });
+
+// The page tells the browser about work that is not saved
+describe("With work that is not saved", () => {
+  beforeEach(() => {
+    server = pending;
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const closingAsks = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const rename = (service: ProjectServiceType, name: string) =>
+    act(async () => {
+      (service.project.productLines[0] as any).name = name;
+      service.noteChange();
+    });
+  const saved = (service: ProjectServiceType) =>
+    act(async () => {
+      await work(service);
+      server = (config: any) => answer(config, { message: "Ok", data: { id: "project_id" } });
+      const { ProjectInformation } = require("../../Domain/ProductLineEngineering/Entities/ProjectInformation");
+      service.saveProjectInServer(new ProjectInformation(
+        null, null, "Editors", null, false, "", "", "", new Date(), false), null, null);
+    });
+
+  test("the browser asks before the page is closed, and not once all is saved", async () => {
+    const service = await loadPage(userA);
+    await saved(service);
+    expect(closingAsks()).toBe(false);
+
+    await rename(service, "Changed");
+
+    expect(closingAsks()).toBe(true);
+    expect(sessionStorage.getItem("Project")).toContain("Changed");
+  });
+
+  test("leaving the page writes the copy", async () => {
+    const service = await loadPage(userA);
+    await work(service);
+
+    (service.project.productLines[0] as any).name = "Last words";
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+
+    expect(sessionStorage.getItem("Project")).toContain("Last words");
+  });
+
+  test("a guest is still warned after a reload", async () => {
+    const page = await loadPage(guest);
+    expect(closingAsks()).toBe(false);
+    await work(page);
+    await rename(page, "Guest line");
+
+    await loadPage(guest);
+
+    expect(screen.getByText("Changes not downloaded")).toBeVisible();
+    expect(closingAsks()).toBe(true);
+  });
+});
