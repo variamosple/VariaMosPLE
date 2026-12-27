@@ -106,10 +106,15 @@ describe('Testing ProjectUseCases', ()=>{
         projectUseCases.createLps(project,'test_productLine_name');
 
         //Act
-        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
 
         //Assert
-        expect(domainEngineeringModel.name).toBe('test_language_type');
+        expect(domainEngineeringModel.name).toBe('test_model_name');
+        expect(domainEngineeringModel.type).toBe('test_language_type');
+        expect(domainEngineeringModel.languageId).toBe('test_language_id');
+        expect(domainEngineeringModel.description).toBe('test_description');
+        expect(domainEngineeringModel.author).toBe('test_author');
+        expect(domainEngineeringModel.source).toBe('test_source');
         expect(domainEngineeringModel.id).toBe('c71143d6-2921-4111-9111-111111111111');
         expect(project.productLines[0].domainEngineering.models).toMatchObject([domainEngineeringModel]);
     })
@@ -120,10 +125,15 @@ describe('Testing ProjectUseCases', ()=>{
         projectUseCases.createLps(project,'test_productLine_name');
 
         //Act
-        let applicationEngineeringModel = projectUseCases.createApplicationEngineeringModel(project,'test_language_type', 0);
+        let applicationEngineeringModel = projectUseCases.createApplicationEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
 
         //Assert
-        expect(applicationEngineeringModel.name).toBe('test_language_type');
+        expect(applicationEngineeringModel.name).toBe('test_model_name');
+        expect(applicationEngineeringModel.type).toBe('test_language_type');
+        expect(applicationEngineeringModel.languageId).toBe('test_language_id');
+        expect(applicationEngineeringModel.description).toBe('test_description');
+        expect(applicationEngineeringModel.author).toBe('test_author');
+        expect(applicationEngineeringModel.source).toBe('test_source');
         expect(applicationEngineeringModel.id).toBe('c71143d6-2921-4111-9111-111111111111');
         expect(project.productLines[0].applicationEngineering.models).toMatchObject([applicationEngineeringModel]);
     })
@@ -134,10 +144,15 @@ describe('Testing ProjectUseCases', ()=>{
         projectUseCases.createLps(project,'test_productLine_name');
         projectUseCases.createApplication(project,'test_application_name', 0);
         //Act
-        let applicationModel = projectUseCases.createApplicationModel(project,'test_language_type', 0, 0);
+        let applicationModel = projectUseCases.createApplicationModel(project,'test_language_type','test_language_id', 0, 0,'test_model_name','test_description','test_author','test_source');
 
         //Assert
-        expect(applicationModel.name).toBe('test_language_type');
+        expect(applicationModel.name).toBe('test_model_name');
+        expect(applicationModel.type).toBe('test_language_type');
+        expect(applicationModel.languageId).toBe('test_language_id');
+        expect(applicationModel.description).toBe('test_description');
+        expect(applicationModel.author).toBe('test_author');
+        expect(applicationModel.source).toBe('test_source');
         expect(applicationModel.id).toBe('c71143d6-2921-4111-9111-111111111111');
         expect(project.productLines[0].applicationEngineering.applications[0].models).toMatchObject([applicationModel]);
     })
@@ -149,10 +164,15 @@ describe('Testing ProjectUseCases', ()=>{
         projectUseCases.createApplication(project,'test_application_name', 0);
         projectUseCases.createAdaptation(project,'test_adaptation_name', 0,0);
         //Act
-        let adaptationModel = projectUseCases.createAdaptationModel(project,'test_language_type', 0, 0, 0);
+        let adaptationModel = projectUseCases.createAdaptationModel(project,'test_language_type','test_language_id', 0, 0, 0,'test_model_name','test_description','test_author','test_source');
 
         //Assert
-        expect(adaptationModel.name).toBe('test_language_type');
+        expect(adaptationModel.name).toBe('test_model_name');
+        expect(adaptationModel.type).toBe('test_language_type');
+        expect(adaptationModel.languageId).toBe('test_language_id');
+        expect(adaptationModel.description).toBe('test_description');
+        expect(adaptationModel.author).toBe('test_author');
+        expect(adaptationModel.source).toBe('test_source');
         expect(adaptationModel.id).toBe('c71143d6-2921-4111-9111-111111111111');
         expect(project.productLines[0].applicationEngineering.applications[0].adaptations[0].models).toMatchObject([adaptationModel]);
     })
@@ -162,7 +182,7 @@ describe('Testing ProjectUseCases', ()=>{
         let projectUseCases = new ProjectUseCases();
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
-        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
         let points: Point[] = [];
         let properties: Property[] = [];
         //Act
@@ -231,7 +251,7 @@ describe('Testing ProjectUseCases', ()=>{
         let projectUseCases = new ProjectUseCases();
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
-        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
 
         let result = ProjectUseCases.findModelElementById(domainEngineeringModel, 'test_id')
 
@@ -242,7 +262,7 @@ describe('Testing ProjectUseCases', ()=>{
         let projectUseCases = new ProjectUseCases();
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
-        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
         domainEngineeringModel.elements = [{id: 1},{id: 2},{id: 3}]
 
         // console.log(domainEngineeringModel.elements[0])
@@ -256,7 +276,7 @@ describe('Testing ProjectUseCases', ()=>{
         let projectUseCases = new ProjectUseCases();
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
-        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
 
         let result = ProjectUseCases.findModelRelationshipById(domainEngineeringModel, 'test_id')
 
@@ -267,7 +287,7 @@ describe('Testing ProjectUseCases', ()=>{
         let projectUseCases = new ProjectUseCases();
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
-        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        let domainEngineeringModel = projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
         domainEngineeringModel.relationships = [{id: 1},{id: 2},{id: 3}]
 
         // console.log(domainEngineeringModel.elements[0])
@@ -283,7 +303,7 @@ describe('Testing ProjectUseCases', ()=>{
         projectUseCases.createLps(project,'test_productLine_name');
         projectUseCases.createApplication(project,'test_application_name', 0);
         projectUseCases.createAdaptation(project,'test_adaptation_name', 0,0);
-        projectUseCases.createAdaptationModel(project,'test_language_type', 0, 0, 0);
+        projectUseCases.createAdaptationModel(project,'test_language_type','test_language_id', 0, 0, 0,'test_model_name','test_description','test_author','test_source');
 
         //Act
         let result = ProjectUseCases.findModelElementByIdInProject(project,'test_id');
@@ -301,7 +321,7 @@ describe('Testing ProjectUseCases', ()=>{
         projectUseCases.createLps(project,'test_productLine_name');
         projectUseCases.createApplication(project,'test_application_name', 0);
         projectUseCases.createAdaptation(project,'test_adaptation_name', 0,0);
-        projectUseCases.createAdaptationModel(project,'test_language_type',0,0,0);
+        projectUseCases.createAdaptationModel(project,'test_language_type','test_language_id', 0,0,0,'test_model_name','test_description','test_author','test_source');
 
         //Act
         let result = ProjectUseCases.findModelElementByIdInProject(project,'test_id');
@@ -318,7 +338,7 @@ describe('Testing ProjectUseCases', ()=>{
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
         projectUseCases.createApplication(project,'test_application_name', 0);
-        projectUseCases.createApplicationModel(project,'test_language_type', 0, 0);
+        projectUseCases.createApplicationModel(project,'test_language_type','test_language_id', 0, 0,'test_model_name','test_description','test_author','test_source');
 
 
         //Act
@@ -335,7 +355,7 @@ describe('Testing ProjectUseCases', ()=>{
         let projectUseCases = new ProjectUseCases();
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
-        projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
 
         //Act
         let result = ProjectUseCases.findModelElementByIdInProject(project,'test_id');
@@ -346,12 +366,10 @@ describe('Testing ProjectUseCases', ()=>{
     })
     test('removeModelRelationshipsOfElement should splice relationships',()=>{
         //Arrange
-
-        let arrayMock = jest.spyOn(Array.prototype, 'splice');
         let projectUseCases = new ProjectUseCases();
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
-        let model = projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        let model = projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
         let points: Point[] = [];
         let properties: Property[] = [];
         //Act
@@ -360,16 +378,14 @@ describe('Testing ProjectUseCases', ()=>{
         //Act
         ProjectUseCases.removeModelRelationshipsOfElement(model,'test_id');
         //Assert
-        expect(arrayMock).toHaveBeenCalledWith(0,1);
+        expect(model.relationships).toEqual([]);
     })
     test('removeModelRelationshipById should return undefined',()=>{
         //Arrange
-
-        let arrayMock = jest.spyOn(Array.prototype, 'splice');
         let projectUseCases = new ProjectUseCases();
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
-        let model = projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        let model = projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
         let points: Point[] = [];
         let properties: Property[] = [];
         //Act
@@ -380,16 +396,14 @@ describe('Testing ProjectUseCases', ()=>{
         let result = ProjectUseCases.removeModelRelationshipById(model,3);
         //Assert
         expect(result).toBe(undefined);
-        expect(arrayMock).not.toHaveBeenCalled();
+        expect(model.relationships.map((x)=>x.name)).toEqual(['test_relationship_name','test_relationship_name_2']);
     })
     test('removeModelRelationshipById should splice',()=>{
         //Arrange
-
-        let arrayMock = jest.spyOn(Array.prototype, 'splice');
         let projectUseCases = new ProjectUseCases();
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
-        let model = projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        let model = projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
         let points: Point[] = [];
         let properties: Property[] = [];
         //Act
@@ -399,17 +413,16 @@ describe('Testing ProjectUseCases', ()=>{
         //Act
         ProjectUseCases.removeModelRelationshipById(model,'c71143d6-2921-4111-9111-111111111111');
         //Assert
-        expect(arrayMock).toHaveBeenCalled();
-        expect(arrayMock).toHaveBeenCalledWith(0,1);
+        // Both have the same mocked id: only the first one goes
+        expect(model.relationships.map((x)=>x.name)).toEqual(['test_relationship_name_2']);
     })
     test('removeModelElementById should splice',()=>{
         //Arrange
-        let arrayMock = jest.spyOn(Array.prototype, 'splice');
         let removeMock = jest.spyOn(ProjectUseCases, 'removeModelRelationshipsOfElement');
         let projectUseCases = new ProjectUseCases();
         let project = projectUseCases.createProject('test_project_name');
         projectUseCases.createLps(project,'test_productLine_name');
-        let model = projectUseCases.createDomainEngineeringModel(project,'test_language_type', 0);
+        let model = projectUseCases.createDomainEngineeringModel(project,'test_language_type','test_language_id', 0,'test_model_name','test_description','test_author','test_source');
         model.elements = [{id: 1},{id: 2},{id: 3}]
         let points: Point[] = [];
         let properties: Property[] = [];
@@ -419,8 +432,7 @@ describe('Testing ProjectUseCases', ()=>{
         //Act
         ProjectUseCases.removeModelElementById(model,1);
         //Assert
-        expect(arrayMock).toHaveBeenCalledTimes(1);
-        expect(arrayMock).toHaveBeenCalledWith(0,1);
+        expect(model.elements).toEqual([{id: 2},{id: 3}]);
         expect(removeMock).toHaveBeenCalledTimes(1);
         expect(removeMock).toHaveBeenCalledWith(model,1);
     })

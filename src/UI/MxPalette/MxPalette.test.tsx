@@ -33,6 +33,6 @@ test('The mxpalette panel should have the right font size', ()=>{
     render(<MxPalette projectService={project_service} />);
     let mxpalette = document.getElementById('graph_palette');
 
-    expect(mxpalette).toContainHTML('style="font-size: 8px;"');
+    expect(mxpalette).toContainHTML('style="font-size: 10px;"');
 })
 
