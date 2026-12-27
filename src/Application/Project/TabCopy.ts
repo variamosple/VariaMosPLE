@@ -1,9 +1,56 @@
-// The copy of the open project kept in the storage of the browser tab, and
-// the id of the user who wrote it. Without the author, the copy of one user
-// was given to the next person who entered the same tab (guest or account).
+// The copy of the open project kept in the storage of the browser tab, the id
+// of the user who wrote it, and the project of the server it comes from.
+// Without the author, the copy of one user was given to the next person who
+// entered the same tab (guest or account). Without the origin, a reload lost
+// the id of the project, and Save created a second one.
 
 export const TAB_COPY_KEY = "Project";
 export const TAB_COPY_AUTHOR_KEY = "ProjectAuthor";
+export const TAB_COPY_ORIGIN_KEY = "ProjectOrigin";
+
+export interface TabCopyOrigin {
+  projectId: string;
+  /** When the copy stopped matching what the server holds, or null. */
+  changedAt: string | null;
+}
+
+/** What to do with a copy that holds changes the server does not. */
+export interface TabCopyChoice {
+  projectName: string;
+  changedAt: string;
+  restore: () => void;
+  openSaved: () => void;
+}
+
+export function writeTabCopyOrigin(origin: TabCopyOrigin | null): void {
+  if (origin) {
+    sessionStorage.setItem(TAB_COPY_ORIGIN_KEY, JSON.stringify(origin));
+  } else {
+    sessionStorage.removeItem(TAB_COPY_ORIGIN_KEY);
+  }
+}
+
+export function readTabCopyOrigin(): TabCopyOrigin | null {
+  try {
+    const origin = JSON.parse(sessionStorage.getItem(TAB_COPY_ORIGIN_KEY));
+    return origin?.projectId ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The copy of the tab, or null. Throws when it cannot be read. */
+export function readTabCopy(): { project: any; origin: TabCopyOrigin | null } | null {
+  const content = sessionStorage.getItem(TAB_COPY_KEY);
+  if (!content) {
+    return null;
+  }
+  const project = JSON.parse(content);
+  if (!Array.isArray(project?.productLines)) {
+    throw new Error("The copy of the tab is not a project.");
+  }
+  return { project, origin: readTabCopyOrigin() };
+}
 
 export function writeTabCopyAuthor(userId: string | undefined): void {
   sessionStorage.setItem(TAB_COPY_AUTHOR_KEY, userId ?? "");
@@ -12,6 +59,7 @@ export function writeTabCopyAuthor(userId: string | undefined): void {
 export function clearTabCopy(): void {
   sessionStorage.removeItem(TAB_COPY_KEY);
   sessionStorage.removeItem(TAB_COPY_AUTHOR_KEY);
+  sessionStorage.removeItem(TAB_COPY_ORIGIN_KEY);
 }
 
 /**

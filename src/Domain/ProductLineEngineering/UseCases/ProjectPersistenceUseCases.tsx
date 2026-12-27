@@ -34,6 +34,10 @@ export default class ProjectPersistenceUseCases {
     this.projectPersistenceService.openProject(user, projectId, successCallback, errorCallback);
   }
 
+  fetchProject(projectId: string): Promise<ProjectInformation> {
+    return this.projectPersistenceService.fetchProject(projectId);
+  }
+
   addConfiguration(user: string, projectInformation: ProjectInformation, configurationInformation: ConfigurationInformation, successCallback: any, errorCallback: any): void {
     let me = this;
     this.projectPersistenceService.addConfiguration(user, projectInformation, configurationInformation, successCallback, errorCallback);

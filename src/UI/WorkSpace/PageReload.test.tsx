@@ -15,6 +15,14 @@ const otherGuest: User = { id: "guest_2", roles: ["Guest"] };
 
 const pending = () => new Promise<any>(() => undefined);
 
+// What the projects service answers besides the user; nothing by default
+let server: (config: any) => Promise<any> = pending;
+let alertSpy: jest.SpyInstance;
+
+const answer = (config: any, data: unknown) =>
+  Promise.resolve({ data, status: 200, statusText: "OK", headers: {}, config });
+const refuse = (status: number) => () => Promise.reject({ response: { status } });
+
 // The libraries keep no project: only the code of the application is loaded
 // again, which is much faster
 const libraries: Record<string, unknown> = {};
@@ -69,9 +77,7 @@ const loadPage = async (user: User, getSessionInfo: () => Promise<any> = pending
 
   const { PROJECTS_CLIENT } = require("../../Infraestructure/AxiosConfig");
   PROJECTS_CLIENT.defaults.adapter = (config: any) =>
-    config.url === "/getUser"
-      ? Promise.resolve({ data: { data: { user } }, status: 200, statusText: "OK", headers: {}, config })
-      : pending();
+    config.url === "/getUser" ? answer(config, { data: { user } }) : server(config);
 
   const { SessionProvider } = require("@variamosple/variamos-components");
   const { HashRouter } = require("react-router-dom");
@@ -108,9 +114,16 @@ const work = (service: ProjectServiceType) =>
     service.raiseEventUpdateProject(service.project, null as any);
   });
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => {
+  sessionStorage.clear();
+  server = pending;
+  alertSpy = jest.spyOn(window, "alert").mockImplementation(() => undefined);
+});
 
-afterEach(() => sessionStorage.clear());
+afterEach(() => {
+  sessionStorage.clear();
+  alertSpy.mockRestore();
+});
 
 describe("After a reload of the page", () => {
   test("a guest finds the project again", async () => {
@@ -152,10 +165,197 @@ describe("After a reload of the page", () => {
     expect(sessionStorage.getItem("Project")).toContain("My editors line");
   });
 
-  // Not true yet: the application has to change first
-  test.todo("the user of an account finds the project again (the copy is loaded, but the tree says 'No project loaded')");
-  test.todo("a project of the server keeps its id (the copy does not hold it: Save would create another project)");
-  test.todo("an unreadable copy does not stop the page (JSON.parse throws while the page loads)");
+  test("the user of an account finds the project again", async () => {
+    await work(await loadPage(userA));
+
+    await loadPage(userA);
+
+    expect(screen.getByText("My editors line")).toBeVisible();
+    expect(screen.queryByText("No project loaded")).toBeNull();
+  });
+
+  test.each([["not JSON", '{"name": "Edi'], ["not a project", '{"name": "Editors"}']])(
+    "a copy that is %s is removed, and the page opens", async (_kind, content) => {
+      sessionStorage.setItem("Project", content);
+      sessionStorage.setItem("ProjectAuthor", "user_a");
+
+      await loadPage(userA);
+
+      expect(screen.getByTitle("Save project")).toBeVisible();
+      expect(screen.getByText("No project loaded")).toBeVisible();
+      expect(sessionStorage.getItem("Project")).toBeNull();
+      expect(alertSpy).toHaveBeenCalledWith(expect.stringMatching(/could not be read/));
+    });
+
+  test("the copy is neither shown nor overwritten while the user is unknown", async () => {
+    await work(await loadPage(userA));
+    const copy = sessionStorage.getItem("Project");
+
+    const service = await loadPage(undefined as unknown as User);
+    await act(async () => { service.saveProject(); });
+
+    expect(screen.queryByText("My editors line")).toBeNull();
+    expect(sessionStorage.getItem("Project")).toBe(copy);
+    expect(alertSpy).toHaveBeenCalledWith(expect.stringMatching(/Your copy is kept/));
+  });
+});
+
+// A project opened from the server, its copy in the tab, then a reload
+describe("After a reload of a project of the server", () => {
+  let content: any;
+  let requests: string[];
+  let posted: any[];
+
+  const serve = () => (config: any) => {
+    requests.push(config.url);
+    if (config.url === "/getProject") {
+      return answer(config, { message: "Ok", data: { project: {
+        id: config.params.project_id, owner_id: "user_a", name: "Editors", template: false,
+        description: "", source: "", author: "", date: new Date(),
+        role: "owner", is_collaborative: false, collaborators: [],
+        project: JSON.parse(JSON.stringify(content)),
+      } } });
+    }
+    if (config.url === "/saveProject") {
+      const sent = JSON.parse(config.data);
+      posted.push(sent);
+      content = sent.project;
+      return answer(config, { message: "Ok", data: { id: sent.id ?? "server_id" } });
+    }
+    return pending();
+  };
+
+  beforeEach(() => {
+    requests = [];
+    posted = [];
+    const { Project } = require("../../Domain/ProductLineEngineering/Entities/Project");
+    const { ProductLine } = require("../../Domain/ProductLineEngineering/Entities/ProductLine");
+    content = new Project("project_id", "Editors");
+    content.productLines.push(new ProductLine("line_id", "Saved line", "System", "Retail"));
+    content = JSON.parse(JSON.stringify(content));
+    server = serve();
+  });
+
+  const openPage = async () => {
+    const service = await loadPage(userA);
+    await act(async () => { service.openProjectInServer("project_id", false); });
+    expect(screen.getByText("Saved line")).toBeVisible();
+    return service;
+  };
+
+  const addLine = (service: ProjectServiceType, name: string) =>
+    act(async () => {
+      service.createLPS(service.project, name, "System", "Retail");
+      service.saveProject();
+      service.raiseEventUpdateProject(service.project, null as any);
+    });
+
+  const save = () => act(async () => { fireEvent.click(screen.getByTitle("Save project")); });
+  const click = (name: string) =>
+    act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
+  const lines = (project: any) => project.productLines.map((line: any) => line.name);
+  const prompt = () => screen.queryByText(/This tab has changes to "Editors"/);
+
+  test("it is read again from the server, and keeps its id", async () => {
+    await openPage();
+
+    const service = await loadPage(userA);
+
+    expect(screen.getByText("Saved line")).toBeVisible();
+    expect(prompt()).toBeNull();
+    await save();
+    expect(posted.map((sent) => sent.id)).toEqual(["project_id"]);
+    expect(service.getProjectInformation().role).toBe("owner");
+  });
+
+  test("changes that were saved are not offered again", async () => {
+    await addLine(await openPage(), "Second line");
+    await save();
+
+    await loadPage(userA);
+
+    expect(prompt()).toBeNull();
+    expect(screen.getByText("Second line")).toBeVisible();
+  });
+
+  test("changes that were not saved can be restored, then saved over the project", async () => {
+    await addLine(await openPage(), "Unsaved line");
+
+    const service = await loadPage(userA);
+    expect(prompt()).toHaveTextContent(/from \d\d:\d\d that were not saved/);
+    await click("Restore my changes");
+
+    expect(prompt()).toBeNull();
+    expect(lines(service.project)).toEqual(["Saved line", "Unsaved line"]);
+    await save();
+    expect(posted[0].id).toBe("project_id");
+    expect(lines(posted[0].project)).toEqual(["Saved line", "Unsaved line"]);
+  });
+
+  test("restored changes are offered again after another reload", async () => {
+    await addLine(await openPage(), "Unsaved line");
+    await loadPage(userA);
+    await click("Restore my changes");
+
+    await loadPage(userA);
+
+    expect(prompt()).toBeVisible();
+  });
+
+  test("changes that were not saved can be dropped for the saved version", async () => {
+    await addLine(await openPage(), "Unsaved line");
+
+    const service = await loadPage(userA);
+    await click("Open the saved version");
+
+    expect(lines(service.project)).toEqual(["Saved line"]);
+    expect(sessionStorage.getItem("Project")).not.toContain("Unsaved line");
+    await loadPage(userA);
+    expect(prompt()).toBeNull();
+  });
+
+  test.each([403, 404])(
+    "after a %s, the copy is shown as a project the server does not know", async (status) => {
+      await addLine(await openPage(), "Unsaved line");
+      server = refuse(status);
+
+      const service = await loadPage(userA);
+
+      expect(screen.getByText("Unsaved line")).toBeVisible();
+      expect(service.getProjectInformation()).toBeUndefined();
+      await save();
+      expect(screen.getByRole("dialog")).toBeVisible();
+    });
+
+  test("the copy waits while the server does not answer for the project", async () => {
+    await addLine(await openPage(), "Unsaved line");
+    const copy = sessionStorage.getItem("Project");
+    server = refuse(500);
+
+    const service = await loadPage(userA);
+    await act(async () => { service.saveProject(); });
+
+    expect(alertSpy).toHaveBeenCalledWith(expect.stringMatching(/Your copy is kept/));
+    expect(sessionStorage.getItem("Project")).toBe(copy);
+    server = serve();
+    await loadPage(userA);
+    expect(prompt()).toBeVisible();
+  });
+
+  test("a new project that was saved keeps the id it received", async () => {
+    const page = await loadPage(userA);
+    await work(page);
+    await save();
+    fireEvent.change(screen.getByPlaceholderText(/enter your project name/i), { target: { value: "Editors" } });
+    await click("Save");
+    requests = [];
+
+    await loadPage(userA);
+
+    expect(requests).toContain("/getProject");
+    await save();
+    expect(posted.map((sent) => sent.id)).toEqual([null, "server_id"]);
+  });
 });
 
 // The session cookie changes under an open page: the account signs in from

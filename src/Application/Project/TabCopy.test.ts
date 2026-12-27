@@ -3,7 +3,9 @@ import {
   dropTabCopyOfAnotherUser,
   TAB_COPY_AUTHOR_KEY,
   TAB_COPY_KEY,
+  TAB_COPY_ORIGIN_KEY,
   writeTabCopyAuthor,
+  writeTabCopyOrigin,
 } from "./TabCopy";
 
 describe("TabCopy", () => {
@@ -37,9 +39,11 @@ describe("TabCopy", () => {
     expect(sessionStorage.getItem(TAB_COPY_KEY)).toBeNull();
   });
 
-  it("clearTabCopy removes the copy and its author", () => {
+  it("clearTabCopy removes the copy, its author and its origin", () => {
     writeTabCopyAuthor("user-a");
+    writeTabCopyOrigin({ projectId: "project-id", changedAt: null });
     clearTabCopy();
+    expect(sessionStorage.getItem(TAB_COPY_ORIGIN_KEY)).toBeNull();
     expect(sessionStorage.getItem(TAB_COPY_KEY)).toBeNull();
     expect(sessionStorage.getItem(TAB_COPY_AUTHOR_KEY)).toBeNull();
   });
