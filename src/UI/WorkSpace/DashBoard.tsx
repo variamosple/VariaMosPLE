@@ -1,3 +1,4 @@
+import { useSession } from "@variamosple/variamos-components";
 import { FC, useEffect } from "react";
 import { Pane, ResizablePanes } from "resizable-panes-react";
 import ProjectService from "../../Application/Project/ProjectService";
@@ -27,6 +28,11 @@ const getProjectService = (): ProjectService => {
 const DashBoard: FC<unknown> = () => {
   const projectService: ProjectService = getProjectService();
   const { width } = useWindowDimensions();
+  const { isAccountChanged } = useSession();
+
+  useEffect(() => {
+    projectService.setAccountChanged(isAccountChanged);
+  }, [projectService, isAccountChanged]);
 
   useEffect(() => {
     if (projectServiceInitialized) {
@@ -48,6 +54,8 @@ const DashBoard: FC<unknown> = () => {
           // Cambiar estado a cargado
           projectService.setProjectLoaded(true);
         } else {
+          // The copy left in the tab is now known to be this user's
+          projectService.loadProject(projectService.project);
           // Si no es guest, mantener estado de no cargado (Por Defecto)
           projectService.setProjectLoaded(false);
         }
