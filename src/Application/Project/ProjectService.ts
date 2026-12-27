@@ -28,6 +28,7 @@ import { Relationship } from "../../Domain/ProductLineEngineering/Entities/Relat
 import LanguageUseCases from "../../Domain/ProductLineEngineering/UseCases/LanguageUseCases";
 import ProjectPersistenceUseCases from "../../Domain/ProductLineEngineering/UseCases/ProjectPersistenceUseCases";
 import { applicationModels, checkedContent, projectToCheck, sourceModelOf } from "./ConsistencyCheck";
+import { failureMessage, failureReason } from "./SaveState";
 import {
   clearTabCopy,
   readTabCopy,
@@ -59,6 +60,14 @@ import { UpdatedElementEventArg } from "./Events/UpdatedElementEventArg";
 const COPY_UNREADABLE = "The copy of your project in this tab could not be read. Open your project again.";
 const COPY_KEPT = "The project could not be opened. Your copy is kept in this tab: reload the page to try again.";
 const NOT_A_PROJECT = "This file could not be read as a VariaMos project.";
+
+interface SaveRequest {
+  projectInformation: ProjectInformation;
+  project: Project;
+  generation: number;
+  successCallbacks: any[];
+  errorCallbacks: any[];
+}
 
 
 export default class ProjectService {
@@ -93,6 +102,11 @@ export default class ProjectService {
   // Set while the copy of the tab waits to be brought back: nothing may
   // overwrite it until another project is opened
   private _isTabCopyHeld: boolean = false;
+  // Counts the projects opened in this page: an answer of the server for one
+  // of them must not change another one
+  private _generation: number = 0;
+  private _sending?: { generation: number; isNew: boolean };
+  private _waitingSaves: SaveRequest[] = [];
   private treeItemSelected: string = "";
   private treeIdItemSelected: string = "";
   private productLineSelected: number = 0;
@@ -823,6 +837,7 @@ export default class ProjectService {
   createNewProject(projectName: string, productLineName: string, type: string, domain: string) {
     let project = this.projectManager.createProject(projectName);
     this.createLPS(project, productLineName, type, domain);
+    this._generation++;
     this._serverState = undefined;
     this.setProjectLoaded(true);
     return project;
@@ -856,6 +871,7 @@ export default class ProjectService {
       this.checkedContents.clear();
       this._projectInformation = new ProjectInformation(null, null, this._project.name, null, false, null, null, null, new Date(), false);
       this._serverState = undefined;
+      this._generation++;
       this.setProjectLoaded(true);
     }
     this.raiseEventUpdateProject(this._project, null);
@@ -910,6 +926,7 @@ export default class ProjectService {
     }
 
     this._project = projectInformation.project;
+    this._generation++;
     this.checkedContents.clear();
     this._projectInformation = projectInformation;
     this._currentModel = null;
@@ -933,6 +950,7 @@ export default class ProjectService {
     this.checkedContents.clear();
     this._projectInformation = undefined;
     this._serverState = undefined;
+    this._generation++;
     this.setProjectLoaded(true);
     this.writeTabCopy();
     this.raiseEventUpdateProject(this._project, null);
@@ -1034,30 +1052,95 @@ export default class ProjectService {
     if (this.refusesServerSave()) {
       return;
     }
-    let me = this;
-    let user = this.getUser();
-    this.dropStaleVerdicts();
-    projectInformation.project = this._project;
-    const isNew = !projectInformation.id;
-    const sent = JSON.stringify(this._project);
+    const request: SaveRequest = {
+      projectInformation,
+      project: this._project,
+      generation: this._generation,
+      successCallbacks: successCallback ? [successCallback] : [],
+      errorCallbacks: errorCallback ? [errorCallback] : [],
+    };
+    if (!this._sending) {
+      this.sendProject(request);
+    } else if (!this.isBeingCreated()) {
+      // A project on its way to be created would be created twice
+      this.waitForSend(request);
+    }
+  }
 
-    let sc = (e) => {
+  /** True while the open project is sent for the first time. */
+  public isBeingCreated(): boolean {
+    return !!this._sending?.isNew && this._sending.generation === this._generation;
+  }
+
+  private waitForSend(request: SaveRequest): void {
+    const id = request.projectInformation.id;
+    const same = this._waitingSaves.find(
+      (waiting) => waiting.generation === request.generation && waiting.projectInformation.id === id
+    );
+    if (same) {
+      same.projectInformation = request.projectInformation;
+      same.successCallbacks.push(...request.successCallbacks);
+      same.errorCallbacks.push(...request.errorCallbacks);
+      return;
+    }
+    if (!id) {
+      // A copy was asked: the project it comes from is left as it was sent
+      this._waitingSaves = this._waitingSaves.filter((waiting) => waiting.generation !== request.generation);
+    }
+    this._waitingSaves.push(request);
+  }
+
+  private sendProject(request: SaveRequest): void {
+    const { projectInformation, generation } = request;
+    // The open project may have been replaced since the request was made
+    const project = generation === this._generation ? this._project : request.project;
+    if (generation === this._generation) {
+      this.dropStaleVerdicts();
+    }
+    projectInformation.project = project;
+    const isNew = !projectInformation.id;
+    const sent = JSON.stringify(project);
+    this._sending = { generation, isNew };
+
+    const sc = (e) => {
       // The service gives the creator of a project this role, and only
       // answers with the id
       if (isNew) {
         e.role = RoleEnum.OWNER;
       }
-      me._projectInformation = e;
+      this._sending = undefined;
       // Unless another project was opened while the answer was on its way
-      if (e.project === me._project) {
-        me._serverState = { projectId: e.id, content: sent };
-        me.writeTabCopy();
+      if (generation === this._generation) {
+        this._projectInformation = e;
+        this._serverState = { projectId: e.id, content: sent };
+        this.writeTabCopy();
       }
-      if (successCallback) {
-        successCallback(e);
+      request.successCallbacks.forEach((callback) => callback(e));
+      this.sendWaiting(projectInformation, sent);
+    };
+
+    const ec = (error) => {
+      this._sending = undefined;
+      const reason = failureReason(error);
+      alertify.error(failureMessage(reason, true));
+      request.errorCallbacks.forEach((callback) => callback(error));
+      this.sendWaiting();
+    };
+
+    this.projectPersistenceUseCases.saveProject(this.getUser(), projectInformation, sc, ec);
+  }
+
+  /** Sends what was asked during the last send, unless the server has it. */
+  private sendWaiting(saved?: ProjectInformation, content?: string): void {
+    while (!this._sending && this._waitingSaves.length) {
+      const next = this._waitingSaves.shift();
+      const project = next.generation === this._generation ? this._project : next.project;
+      if (saved && next.projectInformation.id === saved.id && JSON.stringify(project) === content) {
+        next.successCallbacks.forEach((callback) => callback(saved));
+      } else {
+        this.sendProject(next);
       }
     }
-    this.projectPersistenceUseCases.saveProject(user, projectInformation, sc, errorCallback);
   }
 
   deleteProjectInServer(projectInformation: ProjectInformation, successCallback: any, errorCallback: any): void {

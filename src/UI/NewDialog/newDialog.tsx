@@ -300,11 +300,8 @@ export default function NewDialog({
         handleCloseCallback();
       };
       
-      const saveErrorCallback = (error) => {
-        console.error("Error saving project:", error);
-        alert("Error saving project: " + JSON.stringify(error));
-        handleCloseCallback();
-      };
+      // The failure is already told to the user
+      const saveErrorCallback = () => handleCloseCallback();
       
       projectService.saveProjectInServer(projectInformation, saveSuccessCallback, saveErrorCallback);
     } else {

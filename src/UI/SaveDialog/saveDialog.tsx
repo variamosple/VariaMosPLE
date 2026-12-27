@@ -199,7 +199,7 @@ export default function SaveDialog({
       return;
     }
     // Before the new ids: a refused copy must leave the open project as it is
-    if (projectService.refusesServerSave()) {
+    if (projectService.refusesServerSave() || projectService.isBeingCreated()) {
       handleCloseCallback();
       return;
     }
