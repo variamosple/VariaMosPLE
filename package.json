@@ -2,6 +2,10 @@
   "name": "variamos-ple",
   "homepage": "/",
   "jest": {
+    "transformIgnorePatterns": [
+      "[/\\\\]node_modules[/\\\\](?!(lib0|yjs|y-protocols|y-websocket|@variamosple)[/\\\\]).+\\.(js|jsx|mjs|cjs|ts|tsx)$",
+      "^.+\\.module\\.(css|sass|scss)$"
+    ],
     "coverageThreshold": {
       "global": {
         "branches": 1,
