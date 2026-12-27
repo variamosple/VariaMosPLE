@@ -297,6 +297,8 @@ class TreeExplorer extends Component<Props, State> {
     me.props.projectService.addUpdateProjectListener(
       this.projectService_addListener
     );
+    // Erases the "inconsistent" icon with the verdict
+    me.props.projectService.addStaleVerdictListener(() => this.forceUpdate());
 
     //Load constraints on model change
     const constraints = getCurrentConstraints(this.props.projectService);

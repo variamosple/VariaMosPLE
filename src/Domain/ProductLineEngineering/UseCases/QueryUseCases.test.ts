@@ -1,7 +1,7 @@
 //@ts-nocheck
 import axios from "axios";
 import * as alertify from "alertifyjs";
-import { incompleteAnswerMessage, runQuery, runQueryWithStatus } from "./QueryUseCases";
+import { incompleteAnswerMessage, runQuery, runQueryFromModel, runQueryWithStatus } from "./QueryUseCases";
 import { Query } from "../Entities/Query";
 
 jest.mock("axios");
@@ -117,5 +117,20 @@ describe("runQueryWithStatus", () => {
       "At least 3 solutions: the solver reached its time limit before listing them all.");
     expect(incompleteAnswerMessage(nsolve, [{}])).toMatch(/^At least 1 solution:/);
     expect(incompleteAnswerMessage(optimize, {})).toMatch(/^Best solution found so far:/);
+  });
+});
+
+describe("an error of the solver sent with an HTTP 200", () => {
+  const service = projectService({ selected: "model-1" });
+
+  test.each([
+    ["the query window", () => runQueryWithStatus(service, "/query", getCode())],
+    ["a query on a given model", () => runQueryFromModel(service, "/query", getCode(), "model-1")],
+  ])("is shown as an error, not as a success, for %s", async (_name, send) => {
+    axios.post.mockResolvedValue({ data: { data: { error: "SWI Missing Variables" } } });
+
+    expect(await send()).toBeNull();
+    expect(alertify.error).toHaveBeenCalledWith("SWI Missing Variables");
+    expect(alertify.success).not.toHaveBeenCalledWith("request successful ...");
   });
 });
