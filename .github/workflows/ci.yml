@@ -36,7 +36,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Type check
-        run: npx tsc --noEmit -p .
+        run: ./node_modules/.bin/tsc --noEmit -p .
 
       - name: Tests
         run: npm test -- --watchAll=false --maxWorkers=2
