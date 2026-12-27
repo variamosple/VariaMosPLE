@@ -39,7 +39,7 @@ describe('all methods should work', ()=>{
     //Mocks
     // @ts-ignore
     jest.spyOn(LanguageUseCases.prototype, "getLanguagesDetail").mockImplementation(() => mockReturnedValue);
-    const logSpy = jest.spyOn(console, 'log')
+    const callback = jest.fn()
     //Variables
     let restrictionsUseCases = new RestrictionsUseCases();
     let languageUseCases = new LanguageUseCases();
@@ -56,11 +56,11 @@ describe('all methods should work', ()=>{
     let restrictions = await restrictionsUseCases.getRestrictions(languageByName);
 
     //ACT
-    restrictionsUseCases.applyRestrictions(()=>{console.log('check');}, model, restrictions )
+    restrictionsUseCases.applyRestrictions(callback, model, restrictions )
 
     //ASSERT
-    expect(logSpy).toHaveBeenCalledWith('check');
-    expect(logSpy).toHaveBeenCalledTimes(2); // expected 2 because console.log is called once in applyRestrictions and once in the testabove
+    expect(callback).toHaveBeenCalledTimes(1)
+    expect(callback).toHaveBeenCalledWith({ data: { state: 'ALLOWED', message: '' } })
 
   });
 
