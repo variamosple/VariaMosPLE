@@ -27,6 +27,7 @@ import { Query } from "../../Domain/ProductLineEngineering/Entities/Query";
 import { Relationship } from "../../Domain/ProductLineEngineering/Entities/Relationship";
 import LanguageUseCases from "../../Domain/ProductLineEngineering/UseCases/LanguageUseCases";
 import ProjectPersistenceUseCases from "../../Domain/ProductLineEngineering/UseCases/ProjectPersistenceUseCases";
+import { applicationModels, checkedContent, projectToCheck, sourceModelOf } from "./ConsistencyCheck";
 import { writeTabCopyAuthor } from "./TabCopy";
 import {
   ModelLookupResult,
@@ -91,6 +92,10 @@ export default class ProjectService {
   private updateSelectedListeners: any = [];
   private selectedElementListeners: any = [];
   private updatedElementListeners: any = [];
+  private staleVerdictListeners: (() => void)[] = [];
+  // For each application model shown as inconsistent, what was checked. Kept in
+  // memory: a new field in the project would look like a change of the model.
+  private checkedContents: Map<string, string> = new Map();
   private createdElementListeners: any = [];
   private requestSaveConfigurationListener: any = [];
   private requestOpenConfigurationListener: any = [];
@@ -434,6 +439,7 @@ export default class ProjectService {
     if (model) {
       let me = this;
       me._currentModel = model;
+      me.dropStaleVerdicts();
       let e = new SelectedModelEventArg(me, model);
       for (let index = 0; index < me.selectedModelListeners.length; index++) {
         let callback = this.selectedModelListeners[index];
@@ -475,6 +481,7 @@ export default class ProjectService {
     element: Element | undefined
   ) {
     let me = this;
+    me.dropStaleVerdicts();
     let e = new UpdatedElementEventArg(me, model, element);
     for (let index = 0; index < me.updatedElementListeners.length; index++) {
       let callback = this.updatedElementListeners[index];
@@ -495,6 +502,7 @@ export default class ProjectService {
     element: Element | undefined
   ) {
     let me = this;
+    me.dropStaleVerdicts();
     let e = new CreatedElementEventArg(me, model, element);
     for (let index = 0; index < me.createdElementListeners.length; index++) {
       let callback = this.createdElementListeners[index];
@@ -792,6 +800,7 @@ export default class ProjectService {
     console.log(file);
     if (file) {
       this._project = Object.assign(this._project, JSON.parse(file));
+      this.checkedContents.clear();
       this._projectInformation = new ProjectInformation(null, null, this._project.name, null, false, null, null, null, new Date(), false);
       this._isProjectLoaded = true;
     }
@@ -822,6 +831,7 @@ export default class ProjectService {
 
     let openProjectInServerSuccessCallback = async (projectInformation: ProjectInformation) => {
       me._project = projectInformation.project;
+      me.checkedContents.clear();
       me._projectInformation = projectInformation;
       me._currentModel = null;
       me._isProjectLoaded = true;
@@ -867,6 +877,7 @@ export default class ProjectService {
   saveProjectInServer(projectInformation: ProjectInformation, successCallback: any, errorCallback: any): void {
     let me = this;
     let user = this.getUser();
+    this.dropStaleVerdicts();
     projectInformation.project = this._project;
 
     let sc = (e) => {
@@ -992,6 +1003,7 @@ export default class ProjectService {
   }
 
   saveProject(): void {
+    this.dropStaleVerdicts();
     this.projectManager.saveProject(this._project);
     writeTabCopyAuthor(this.user?.id);
   }
@@ -1070,6 +1082,7 @@ export default class ProjectService {
 
   raiseEventUpdateProject(project: Project, modelSelectedId: string) {
     let me = this;
+    me.dropStaleVerdicts();
     let e = new ProjectEventArg(me, project, modelSelectedId);
     for (let index = 0; index < me.updateProjectListeners.length; index++) {
       let callback = this.updateProjectListeners[index];
@@ -1696,135 +1709,103 @@ export default class ProjectService {
     this.raiseEventUpdateProject(this._project, model.id);
   }
 
-  async solveConsistencyAttributeModel(applicationModel: Model) {
-    const domainModel = this.findModelById(this.project, applicationModel.sourceModelIds[0]);
-    const domainModelElementsBackup = JSON.stringify(domainModel.elements);
-    type parsedElements = {}
-    const applicationElements = applicationModel.elements
-    const getAppFeaturesId = applicationModel.elements.map(element => element.name)
-    domainModel.elements.forEach((domElement) => {
-      if (domElement.type === "ConcreteFeature" || domElement.type === "RootFeature") {
-        if (getAppFeaturesId.includes(domElement.name)) {
-          domElement.properties[0].value = "Selected";
-        } else {
-          domElement.properties[0].value = "Unselected";
-        }
+  addStaleVerdictListener(listener: () => void) {
+    this.staleVerdictListeners.push(listener);
+  }
+
+  // A "not consistent" verdict is only true for the models that were checked:
+  // it is erased as soon as the application model or its domain model changes.
+  private dropStaleVerdicts() {
+    let dropped = false;
+    for (const appModel of applicationModels(this._project)) {
+      if (!appModel.inconsistent) {
+        continue;
       }
-    })
-    const query_object = new Query({
-      solver: "swi",
-      operation: "sat"
-    });
+      const content = checkedContent(this._project, appModel);
+      const checked = this.checkedContents.get(appModel.id);
+      if (checked === undefined) {
+        // Verdict read from a saved project: true for the models saved with it.
+        this.checkedContents.set(appModel.id, content);
+      } else if (checked !== content) {
+        this.clearVerdict(appModel);
+        dropped = true;
+      }
+    }
+    if (dropped) {
+      this.staleVerdictListeners.forEach((listener) => listener());
+    }
+  }
+
+  private clearVerdict(appModel: Model) {
+    appModel.inconsistent = false;
+    appModel.consistencyError = null;
+    this.checkedContents.delete(appModel.id);
+  }
+
+  // Checks one application model against its domain model. A verdict is given
+  // and recorded only when the solver answers yes or no.
+  private async checkApplicationModel(appModelId: string, modelToShow: string): Promise<void> {
+    const appModel = this.findModelById(this._project, appModelId);
+    if (!appModel) {
+      return;
+    }
+    const name = appModel.name;
+    const project = projectToCheck(this._project, appModel);
+    if (!project) {
+      alertify.error(`The consistency of "${name}" could not be checked: its domain model was not found.`, 0);
+      return;
+    }
+    const content = checkedContent(this._project, appModel);
     const result = await runQueryFromModel(
       this,
       TRANSLATOR_QUERY_URL,
-      query_object,
-      applicationModel.sourceModelIds[0]
+      new Query({ solver: "swi", operation: "sat" }),
+      sourceModelOf(project, appModel).id,
+      project
     );
-    domainModel.elements = JSON.parse(domainModelElementsBackup);
-    console.log(result);
-    applicationModel.inconsistent = !result;
-    if (result) {
-      alertify.success(`${applicationModel.name} is consistent with the domain model.`, 0);
-      applicationModel.consistencyError = null;
-    } else {
-      const errorMessage = `${applicationModel.name} is not consistent with the domain model.`;
-      applicationModel.consistencyError = errorMessage;
-      alertify.error(errorMessage, 0);
-
+    const current = this.findModelById(this._project, appModelId);
+    if (!current) {
+      return;
     }
-    this.raiseEventUpdateProject(this._project, applicationModel.id);
+    if (typeof result !== "boolean") {
+      alertify.error(`The consistency of "${name}" could not be checked.`, 0);
+      return;
+    }
+    if (checkedContent(this._project, current) !== content) {
+      alertify.error(`"${name}" or its domain model changed during the check. Run it again.`, 0);
+      return;
+    }
+    if (result) {
+      this.clearVerdict(current);
+      alertify.success(`${name} is consistent with the domain model.`, 0);
+    } else {
+      current.inconsistent = true;
+      current.consistencyError = `${name} is not consistent with the domain model.`;
+      this.checkedContents.set(current.id, content);
+      alertify.error(current.consistencyError, 0);
+    }
+    this.raiseEventUpdateProject(this._project, modelToShow);
   }
 
   async solveConsistency(appModel: Model) {
-    const domainModel = this.project.productLines[0].domainEngineering.models[0];
-    const domainElementsBackup = JSON.stringify(domainModel.elements);
-    console.log(domainModel.elements);
-    const getAppFeaturesId = appModel.elements.map(element => element.name)
-    domainModel.elements.forEach((domElement) => {
-      if (domElement.type === "ConcreteFeature" || domElement.type === "RootFeature") {
-        if (getAppFeaturesId.includes(domElement.name)) {
-          domElement.properties[0].value = "Selected";
-        } else {
-          domElement.properties[0].value = "Unselected";
-        }
-      }
-    })
-    const query_object = new Query({
-      solver: "swi",
-      operation: "sat"
-    });
-    const result = await runQueryFromModel(
-      this,
-      TRANSLATOR_QUERY_URL,
-      query_object,
-      appModel.sourceModelIds[0]
-    );
-    domainModel.elements = JSON.parse(domainElementsBackup);
-    console.log(result);
-    appModel.inconsistent = !result;
-    if (result) {
-      alertify.success(`${appModel.name} is consistent with the domain model.`, 0);
-      appModel.consistencyError = null;
-    } else {
-      const errorMessage = `${appModel.name} is not consistent with the domain model.`;
-      appModel.consistencyError = errorMessage;
-      alertify.error(errorMessage, 0);
-
-    }
-    this.raiseEventUpdateProject(this._project, appModel.id);
+    await this.checkApplicationModel(appModel.id, appModel.id);
   }
 
   async solveConsistencyForAll(domainModel: Model) {
-    const appModels = this.project.productLines[0].applicationEngineering.applications.flatMap(app => {
-      return app.models.filter(model => model.sourceModelIds && model.sourceModelIds[0] === domainModel.id);
-    });
+    const ids = applicationModels(this._project)
+      .filter((model) => model.sourceModelIds?.[0] === domainModel.id)
+      .map((model) => model.id);
     // One request at a time: the gateway refuses (429) more than three requests
     // to the solver at once from one address.
-    for (const appModel of appModels) {
-      // The selection is written in a copy: the project stays as the user
-      // leaves it, and what they change while the solver works is kept.
-      const project: Project = JSON.parse(JSON.stringify(this.project));
-      const domainModelCopy = this.findModelById(project, domainModel.id);
-      if (!domainModelCopy) {
+    for (const id of ids) {
+      if (!this.findModelById(this._project, domainModel.id)) {
         // Another project was opened, or the model was deleted meanwhile.
         return;
       }
-      const getAppFeaturesId = appModel.elements.map(element => element.name)
-      domainModelCopy.elements
-        .forEach((domElement) => {
-          if (domElement.type === "ConcreteFeature" || domElement.type === "RootFeature") {
-            if (getAppFeaturesId.includes(domElement.name)) {
-              domElement.properties[0].value = "Selected";
-            } else {
-              domElement.properties[0].value = "Unselected";
-            }
-          }
-        })
-      const query_object = new Query({
-        solver: "swi",
-        operation: "sat"
-      });
-      const result = await runQueryFromModel(
-        this,
-        TRANSLATOR_QUERY_URL,
-        query_object,
-        appModel.sourceModelIds[0],
-        project
-      );
-      appModel.inconsistent = !result;
-
-      if (result) {
-        alertify.success(`${appModel.name} is consistent with the domain model.`, 0);
-        appModel.consistencyError = null;
-      } else {
-        const errorMessage = `${appModel.name} is not consistent with the domain model.`;
-        appModel.consistencyError = errorMessage;
-        alertify.error(errorMessage, 0);
-      }
-      this.raiseEventUpdateProject(this._project, domainModel.id);
+      await this.checkApplicationModel(id, domainModel.id);
     }
   }
+
   async getCatalogData(): Promise<Array<{ Property: string; Value: string }>> {
     try {
       const currentLanguage = this.currentLanguage;
@@ -1864,7 +1845,6 @@ export default class ProjectService {
 
 
   checkConsistency(model: Model) {
-    this.resetConfiguration(model);
     if (model.type === 'Application feature tree')
       this.solveConsistency(model);
     else {
@@ -1937,16 +1917,29 @@ export default class ProjectService {
       TRANSLATOR_QUERY_URL,
       query_object,
     );
-    const formattedResults = result.map((elem) => [
-      elem[0].replace("UUID_", "").replaceAll("_", "-"),
-      elem[1]])
-    formattedResults.forEach(elem => {
-      let esdelcore = !elem[1];
-      const element = this.findModelElementByIdInProject(elem[0]);
-      const property = new Property('Core', esdelcore, "Boolean", null, null, null, false, false, null, null, null, null, null, null, null, null);
-      element.properties.push(property);
-      console.log(element.properties);
-    });
+    if (!Array.isArray(result)) {
+      alertify.error("The core features could not be computed.", 0);
+      return;
+    }
+    for (const [variable, canBeAbsent] of result) {
+      const id = variable.replace("UUID_", "").replaceAll("_", "-");
+      const element = this.findModelElementByIdInProject(id);
+      if (!element) {
+        continue;
+      }
+      const isCore = !canBeAbsent;
+      const existing = element.properties.find((property) => property.name === "Core");
+      if (existing) {
+        existing.value = isCore;
+        element.properties = element.properties.filter(
+          (property) => property.name !== "Core" || property === existing
+        );
+      } else {
+        element.properties.push(
+          new Property('Core', isCore, "Boolean", null, null, null, false, false, null, null, null, null, null, null, null, null)
+        );
+      }
+    }
     this.raiseEventUpdateProject(this._project, this.getTreeIdItemSelected());
   }
 

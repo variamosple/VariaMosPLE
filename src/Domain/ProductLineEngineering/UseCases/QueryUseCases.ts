@@ -67,8 +67,34 @@ export function semanticsForModel(
 // The translator explains a mistake in the model (for instance constraints
 // it cannot read) in data.error, with an HTTP 400.
 export function queryErrorMessage(error: any): string {
-  const message = error?.response?.data?.data?.error;
-  return typeof message === "string" && message ? message : "something went wrong ...";
+  return errorInAnswer(error?.response) || "something went wrong ...";
+}
+
+// Some errors of the solver come with an HTTP 200 and no content.
+function errorInAnswer(response: any): string | null {
+  const message = response?.data?.data?.error;
+  return typeof message === "string" && message ? message : null;
+}
+
+function sendQuery(translatorEndpoint: string, data: any): Promise<QueryAnswer | null> {
+  alertify.success("request sent ...");
+  return axios
+    .post(translatorEndpoint, { data })
+    .then((response) => {
+      const message = errorInAnswer(response);
+      if (message) {
+        alertify.error(message);
+        return null;
+      }
+      const { content, complete } = response.data.data;
+      alertify.success("request successful ...");
+      return { content, complete: complete !== false };
+    })
+    .catch((error) => {
+      alertify.error(queryErrorMessage(error));
+      console.error(error);
+      return null;
+    });
 }
 
 export type QueryAnswer = {
@@ -120,22 +146,10 @@ export function runQueryWithStatus(
     project: projectService.project,
     input: "vmos"
   };
-  alertify.success("request sent ...");
-  return axios
-    .post(translatorEndpoint, { data })
-    .then((response) => {
-      alertify.success("request successful ...");
-      const { content, complete } = response.data.data;
-      return { content, complete: complete !== false };
-    })
-    .catch((error) => {
-      alertify.error(queryErrorMessage(error));
-      console.error(error);
-      return null;
-    });
+  return sendQuery(translatorEndpoint, data);
 }
 
-export function runQueryFromModel(
+export async function runQueryFromModel(
   projectService: ProjectService,
   translatorEndpoint: string,
   query: Query,
@@ -149,7 +163,7 @@ export function runQueryFromModel(
   // get the language of the model
   const semantics = semanticsForModel(projectService, modelSelectedId);
   if (!semantics) {
-    return Promise.resolve(null);
+    return null;
   }
   const data = {
     rules: semantics,
@@ -159,18 +173,8 @@ export function runQueryFromModel(
     project: project,
     input: "vmos"
   };
-  alertify.success("request sent ...");
-  return axios
-    .post(translatorEndpoint, { data })
-    .then((response) => {
-      alertify.success("request successful ...");
-      return response.data.data.content;
-    })
-    .catch((error) => {
-      alertify.error(queryErrorMessage(error));
-      console.error(error);
-      return null;
-    });
+  const answer = await sendQuery(translatorEndpoint, data);
+  return answer ? answer.content : null;
 }
 
 //This function sanitizes the concrete semantics by replacing the id
