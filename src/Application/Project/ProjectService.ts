@@ -922,7 +922,9 @@ export default class ProjectService {
     }
     this.raiseEventUpdateProject(this._project, null);
 
-    this.handleCollaborativeProject(this._project.id, projectInformation)
+    this.handleCollaborativeProject(this._project.id, projectInformation).catch(
+      (error) => console.error("Could not join the collaboration room:", error)
+    );
   }
 
   /** Shows the copy of the tab as a project the server does not know. */
