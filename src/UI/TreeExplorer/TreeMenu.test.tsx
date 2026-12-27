@@ -6,6 +6,11 @@ import ProjectService from "../../Application/Project/ProjectService";
 import * as alertify from "alertifyjs";
 import {ExternalFuntion} from "../../Domain/ProductLineEngineering/Entities/ExternalFuntion";
 
+// What the project service returns when it creates something
+const created = {id: 'test_id', name: 'test_name'};
+const spyOnHistory = () => jest.spyOn(ProjectService.prototype, "createHistoryEvent")
+    .mockResolvedValue({data: {id: 'test_history_id'}});
+
 
 
 describe('Testing the Tree menu', ()=>{
@@ -13,7 +18,8 @@ describe('Testing the Tree menu', ()=>{
         jest.clearAllMocks();
     })
     afterEach(()=>{
-        jest.clearAllMocks();
+        // The spies replace methods of the prototypes: put the real ones back
+        jest.restoreAllMocks();
     })
     test('On render, the tree menu is hidden', async ()=> {
         let project_service = new ProjectService();
@@ -23,9 +29,10 @@ describe('Testing the Tree menu', ()=>{
     test('the method addNewProductLine should use ProjectService', ()=>{
 
         //Arrange
-        let createLPSMock = jest.spyOn(ProjectService.prototype, "createLPS").mockImplementation(() => {});
+        let createLPSMock = jest.spyOn(ProjectService.prototype, "createLPS").mockImplementation(() => created);
         let raiseEventNewProductLineMock = jest.spyOn(ProjectService.prototype, "raiseEventNewProductLine").mockImplementation(() => {});
         let saveProjectMock = jest.spyOn(ProjectService.prototype, "saveProject").mockImplementation(() => {});
+        let historyMock = spyOnHistory();
 
         let project_service = new ProjectService();
         let treeMenu = new TreeMenu(project_service);
@@ -33,22 +40,32 @@ describe('Testing the Tree menu', ()=>{
         treeMenu.props.projectService = project_service;
 
         //Act
-        treeMenu.addNewProductLine('test_product_line_name');
+        treeMenu.addNewProductLine('test_product_line_name', 'System', 'Retail');
 
         // Assert
         expect(createLPSMock).toHaveBeenCalledTimes(1);
-        expect(createLPSMock).toHaveBeenCalledWith(project_service.project, 'test_product_line_name');
+        expect(createLPSMock).toHaveBeenCalledWith(project_service.project, 'test_product_line_name', 'System', 'Retail');
         expect(raiseEventNewProductLineMock).toHaveBeenCalledTimes(1);
+        expect(raiseEventNewProductLineMock).toHaveBeenCalledWith(created);
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(historyMock).toHaveBeenCalledTimes(1);
+        expect(historyMock).toHaveBeenCalledWith(expect.objectContaining({
+            actionType: 'ITEM_CREATED',
+            entityType: 'productLine',
+            entityId: 'test_id',
+            entityName: 'test_name',
+            newValue: created,
+        }));
 
     });
     test('the method addNewApplication should use ProjectService', ()=>{
 
         //Arrange
-        let createApplicationMock = jest.spyOn(ProjectService.prototype, "createApplication").mockImplementation(() => {});
+        let createApplicationMock = jest.spyOn(ProjectService.prototype, "createApplication").mockImplementation(() => created);
         let raiseEventApplicationMock = jest.spyOn(ProjectService.prototype, "raiseEventApplication").mockImplementation(() => {});
         let saveProjectMock = jest.spyOn(ProjectService.prototype, "saveProject").mockImplementation(() => {});
+        let historyMock = spyOnHistory();
 
         let project_service = new ProjectService();
         let treeMenu = new TreeMenu(project_service);
@@ -62,16 +79,26 @@ describe('Testing the Tree menu', ()=>{
         expect(createApplicationMock).toHaveBeenCalledTimes(1);
         expect(createApplicationMock).toHaveBeenCalledWith(project_service.project, 'test_application_name');
         expect(raiseEventApplicationMock).toHaveBeenCalledTimes(1);
+        expect(raiseEventApplicationMock).toHaveBeenCalledWith(created);
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(historyMock).toHaveBeenCalledTimes(1);
+        expect(historyMock).toHaveBeenCalledWith(expect.objectContaining({
+            actionType: 'ITEM_CREATED',
+            entityType: 'application',
+            entityId: 'test_id',
+            entityName: 'test_name',
+            newValue: created,
+        }));
 
     });
     test('the method addNewAdaptation should use ProjectService', ()=>{
 
         //Arrange
-        let createAdaptationMock = jest.spyOn(ProjectService.prototype, "createAdaptation").mockImplementation(() => {});
+        let createAdaptationMock = jest.spyOn(ProjectService.prototype, "createAdaptation").mockImplementation(() => created);
         let raiseEventAdaptationMock = jest.spyOn(ProjectService.prototype, "raiseEventAdaptation").mockImplementation(() => {});
         let saveProjectMock = jest.spyOn(ProjectService.prototype, "saveProject").mockImplementation(() => {});
+        let historyMock = spyOnHistory();
 
         let project_service = new ProjectService();
         let treeMenu = new TreeMenu(project_service);
@@ -85,8 +112,17 @@ describe('Testing the Tree menu', ()=>{
         expect(createAdaptationMock).toHaveBeenCalledTimes(1);
         expect(createAdaptationMock).toHaveBeenCalledWith(project_service.project, 'test_adaptation_name');
         expect(raiseEventAdaptationMock).toHaveBeenCalledTimes(1);
+        expect(raiseEventAdaptationMock).toHaveBeenCalledWith(created);
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(historyMock).toHaveBeenCalledTimes(1);
+        expect(historyMock).toHaveBeenCalledWith(expect.objectContaining({
+            actionType: 'ITEM_CREATED',
+            entityType: 'adaptation',
+            entityId: 'test_id',
+            entityName: 'test_name',
+            newValue: created,
+        }));
 
     });
     test('the method updateModal should be functional with correct arguments', ()=>{
@@ -134,7 +170,6 @@ describe('Testing the Tree menu', ()=>{
     });
     test('the method updateModal should correctly use the method setState', ()=>{
         //Arrange
-        let getElementByIdMock = jest.spyOn(document, 'getElementById')
         let setStateMock = jest.spyOn(TreeMenu.prototype, "setState");
         let state = {
             modalTittle: 'New product line',
@@ -147,20 +182,25 @@ describe('Testing the Tree menu', ()=>{
         // @ts-ignore
         treeMenu.props.projectService = project_service;
         treeMenu.state = state;
-        render(<TreeMenu projectService={project_service}/>);
 
         //Act
-        treeMenu.updateModal("PRODUCTLINE");
+        treeMenu.updateModal("PRODUCTLINE", "test_value");
 
-        expect(getElementByIdMock).toHaveBeenCalledTimes(1);
-        expect(getElementByIdMock).toHaveBeenCalledWith('modalInputValue');
-
+        expect(treeMenu.state.modalInputValue).toBe('test_value');
         expect(treeMenu.state.modalTittle).toBe('New product line');
         expect(treeMenu.state.modalInputText).toBe('Enter new product line name');
         expect(treeMenu.state.newSelected).toBe('PRODUCTLINE');
 
-        expect(setStateMock).toHaveBeenCalledTimes(1);
-        expect(setStateMock).toHaveBeenCalledWith(state);
+        // The texts of the dialog, then the context menu closes and the dialog opens
+        expect(setStateMock.mock.calls).toEqual([
+            [{
+                modalTittle: 'New product line',
+                modalInputText: 'Enter new product line name',
+                newSelected: 'PRODUCTLINE',
+            }],
+            [{showContextMenu: false}],
+            [{showEditorTextModal: true}],
+        ]);
     });
     test('the method renameItemProject should use ProjectService', ()=>{
 
@@ -193,7 +233,7 @@ describe('Testing the Tree menu', ()=>{
 
         // Assert
         expect(callExternalFuntionMock).toHaveBeenCalledTimes(1);
-        expect(callExternalFuntionMock).toHaveBeenCalledWith(externalFuntion, null);
+        expect(callExternalFuntionMock).toHaveBeenCalledWith(externalFuntion, null, null, null);
     });
     test('the method addNewFolder should use alertify and return false', ()=>{
 
@@ -222,10 +262,10 @@ describe('Testing the Tree menu', ()=>{
 
         expect(result).toBe(false)
     });
-    test('the method addNewFolder should use setState and getElementById', ()=>{
+    test('the method addNewFolder should empty the input and close the dialog', ()=>{
 
         //Arrange
-        let getElementByIdMock = jest.spyOn(document, 'getElementById');
+        jest.spyOn(TreeMenu.prototype, 'addNewProductLine').mockImplementation(() => {});
         let setStateMock = jest.spyOn(TreeMenu.prototype, 'setState');
         let state = {
             modalInputValue: 'test_input_value',
@@ -233,7 +273,6 @@ describe('Testing the Tree menu', ()=>{
         }
         let e:any = null;
         let project_service = new ProjectService();
-        render(<TreeMenu projectService={project_service}/>);
         let treeMenu = new TreeMenu(project_service);
         // @ts-ignore
         treeMenu.state = state
@@ -242,22 +281,18 @@ describe('Testing the Tree menu', ()=>{
         //Act
         treeMenu.addNewFolder(e);
 
-        expect(getElementByIdMock).toHaveBeenCalledTimes(1);
-        expect(getElementByIdMock).toHaveBeenCalledWith('closeModal');
-
-        state = {
-            modalInputValue: "",
-        }
-        expect(setStateMock).toHaveBeenCalledTimes(1);
-        expect(setStateMock).toHaveBeenCalledWith(state);
+        expect(setStateMock.mock.calls).toEqual([
+            [{modalInputValue: ""}],
+            [{showEditorTextModal: false}],
+        ]);
     });
     test('the method addNewFolder should be functional with correct arguments', ()=>{
 
         //Arrange
-        let addNewProductLineMock = jest.spyOn(TreeMenu.prototype, 'addNewProductLine');
-        let addNewApplicationMock = jest.spyOn(TreeMenu.prototype, 'addNewApplication');
-        let addNewAdaptationMock = jest.spyOn(TreeMenu.prototype, 'addNewAdaptation');
-        let renameItemProjectMock = jest.spyOn(TreeMenu.prototype, 'renameItemProject');
+        let addNewProductLineMock = jest.spyOn(TreeMenu.prototype, 'addNewProductLine').mockImplementation(() => {});
+        let addNewApplicationMock = jest.spyOn(TreeMenu.prototype, 'addNewApplication').mockImplementation(() => {});
+        let addNewAdaptationMock = jest.spyOn(TreeMenu.prototype, 'addNewAdaptation').mockImplementation(() => {});
+        let renameItemProjectMock = jest.spyOn(TreeMenu.prototype, 'renameItemProject').mockImplementation(() => {});
         let state = {
             modalInputValue: 'test_input_value',
             newSelected: 'PRODUCTLINE'
@@ -274,7 +309,7 @@ describe('Testing the Tree menu', ()=>{
         treeMenu.addNewFolder(e);
         //Assert
         expect(addNewProductLineMock).toHaveBeenCalledTimes(1);
-        expect(addNewProductLineMock).toHaveBeenCalledWith('test_input_value');
+        expect(addNewProductLineMock).toHaveBeenCalledWith('test_input_value', 'System', 'Retail');
 
         //Act
         treeMenu.state.newSelected = 'APPLICATION'
@@ -360,15 +395,19 @@ describe('Testing the Tree menu', ()=>{
         treeMenu.props.projectService = project_service;
         let state = {
             optionAllowModelEnable: false,
+            optionScopeEnable: false,
+            optionAllowModelScope: false,
             optionAllowModelDomain: false,
             optionAllowModelApplication: false,
             optionAllowModelAdaptation: false,
             optionAllowProductLine: false,
             optionAllowApplication: false,
             optionAllowAdaptation: false,
+            optionAllowProperties: false,
             optionAllowRename: false,
             optionAllowDelete: false,
             optionAllowEFunctions: false,
+            optionAllowAnalyzeScope: false,
         }
 
         //Act
@@ -427,7 +466,7 @@ describe('Testing the Tree menu', ()=>{
 
         //Arrange
         let updateModalMock = jest.spyOn(TreeMenu.prototype, "updateModal").mockImplementation(() => {});
-        let event = {target: {id: "test_id"}}
+        let event = {target: {id: "test_id", value: "test_value"}}
         let project_service = new ProjectService();
         let treeMenu = new TreeMenu(project_service);
         // @ts-ignore
@@ -439,7 +478,7 @@ describe('Testing the Tree menu', ()=>{
         // Assert
         expect(event.target.id).toBe('test_id');
         expect(updateModalMock).toHaveBeenCalledTimes(1);
-        expect(updateModalMock).toHaveBeenCalledWith(event.target.id);
+        expect(updateModalMock).toHaveBeenCalledWith('test_id', 'test_value');
 
     });
     test('the method projectService_addListener should use ProjectService', ()=>{
@@ -466,9 +505,10 @@ describe('Testing the Tree menu', ()=>{
     test('the method addNewDomainEModel should use ProjectService', ()=>{
 
         //Arrange
-        let createDomainEngineeringModelnMock = jest.spyOn(ProjectService.prototype, "createDomainEngineeringModel").mockImplementation(() => {});
+        let createDomainEngineeringModelnMock = jest.spyOn(ProjectService.prototype, "createDomainEngineeringModel").mockImplementation(() => created);
         let raiseEventDomainEngineeringModelMock = jest.spyOn(ProjectService.prototype, "raiseEventDomainEngineeringModel").mockImplementation(() => {});
         let saveProjectMock = jest.spyOn(ProjectService.prototype, "saveProject").mockImplementation(() => {});
+        let historyMock = spyOnHistory();
 
         let project_service = new ProjectService();
         let treeMenu = new TreeMenu(project_service);
@@ -476,22 +516,32 @@ describe('Testing the Tree menu', ()=>{
         treeMenu.props.projectService = project_service;
 
         //Act
-        treeMenu.addNewDomainEModel('test_language_name');
+        treeMenu.addNewDomainEModel('test_language_name', 'test_language_id', 'test_name', 'test_description', 'test_author', 'test_source');
 
         // Assert
         expect(createDomainEngineeringModelnMock).toHaveBeenCalledTimes(1);
-        expect(createDomainEngineeringModelnMock).toHaveBeenCalledWith(project_service.project, 'test_language_name');
+        expect(createDomainEngineeringModelnMock).toHaveBeenCalledWith(project_service.project, 'test_language_name', 'test_language_id', 'test_name', 'test_description', 'test_author', 'test_source');
         expect(raiseEventDomainEngineeringModelMock).toHaveBeenCalledTimes(1);
+        expect(raiseEventDomainEngineeringModelMock).toHaveBeenCalledWith(created);
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(historyMock).toHaveBeenCalledTimes(1);
+        expect(historyMock).toHaveBeenCalledWith(expect.objectContaining({
+            actionType: 'MODEL_CREATED',
+            entityType: 'model',
+            entityId: 'test_id',
+            entityName: 'test_name',
+            newValue: created,
+        }));
 
     });
     test('the method addNewApplicationEModel should use ProjectService', ()=>{
 
         //Arrange
-        let createApplicationEngineeringModelMock = jest.spyOn(ProjectService.prototype, "createApplicationEngineeringModel").mockImplementation(() => {});
+        let createApplicationEngineeringModelMock = jest.spyOn(ProjectService.prototype, "createApplicationEngineeringModel").mockImplementation(() => created);
         let raiseEventApplicationEngineeringModelMock = jest.spyOn(ProjectService.prototype, "raiseEventApplicationEngineeringModel").mockImplementation(() => {});
         let saveProjectMock = jest.spyOn(ProjectService.prototype, "saveProject").mockImplementation(() => {});
+        let historyMock = spyOnHistory();
 
         let project_service = new ProjectService();
         let treeMenu = new TreeMenu(project_service);
@@ -499,22 +549,32 @@ describe('Testing the Tree menu', ()=>{
         treeMenu.props.projectService = project_service;
 
         //Act
-        treeMenu.addNewApplicationEModel('test_language_name');
+        treeMenu.addNewApplicationEModel('test_language_name', 'test_language_id', 'test_name', 'test_description', 'test_author', 'test_source');
 
         // Assert
         expect(createApplicationEngineeringModelMock).toHaveBeenCalledTimes(1);
-        expect(createApplicationEngineeringModelMock).toHaveBeenCalledWith(project_service.project, 'test_language_name');
+        expect(createApplicationEngineeringModelMock).toHaveBeenCalledWith(project_service.project, 'test_language_name', 'test_language_id', 'test_name', 'test_description', 'test_author', 'test_source');
         expect(raiseEventApplicationEngineeringModelMock).toHaveBeenCalledTimes(1);
+        expect(raiseEventApplicationEngineeringModelMock).toHaveBeenCalledWith(created);
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(historyMock).toHaveBeenCalledTimes(1);
+        expect(historyMock).toHaveBeenCalledWith(expect.objectContaining({
+            actionType: 'MODEL_CREATED',
+            entityType: 'model',
+            entityId: 'test_id',
+            entityName: 'test_name',
+            newValue: created,
+        }));
 
     });
     test('the method addNewApplicationModel should use ProjectService', ()=>{
 
         //Arrange
-        let createApplicationModelMock = jest.spyOn(ProjectService.prototype, "createApplicationModel").mockImplementation(() => {});
+        let createApplicationModelMock = jest.spyOn(ProjectService.prototype, "createApplicationModel").mockImplementation(() => created);
         let raiseEventApplicationModelModelMock = jest.spyOn(ProjectService.prototype, "raiseEventApplicationModelModel").mockImplementation(() => {});
         let saveProjectMock = jest.spyOn(ProjectService.prototype, "saveProject").mockImplementation(() => {});
+        let historyMock = spyOnHistory();
 
         let project_service = new ProjectService();
         let treeMenu = new TreeMenu(project_service);
@@ -522,22 +582,32 @@ describe('Testing the Tree menu', ()=>{
         treeMenu.props.projectService = project_service;
 
         //Act
-        treeMenu.addNewApplicationModel('test_language_name');
+        treeMenu.addNewApplicationModel('test_language_name', 'test_language_id', 'test_name', 'test_description', 'test_author', 'test_source');
 
         // Assert
         expect(createApplicationModelMock).toHaveBeenCalledTimes(1);
-        expect(createApplicationModelMock).toHaveBeenCalledWith(project_service.project, 'test_language_name');
+        expect(createApplicationModelMock).toHaveBeenCalledWith(project_service.project, 'test_language_name', 'test_language_id', 'test_name', 'test_description', 'test_author', 'test_source');
         expect(raiseEventApplicationModelModelMock).toHaveBeenCalledTimes(1);
+        expect(raiseEventApplicationModelModelMock).toHaveBeenCalledWith(created);
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(historyMock).toHaveBeenCalledTimes(1);
+        expect(historyMock).toHaveBeenCalledWith(expect.objectContaining({
+            actionType: 'MODEL_CREATED',
+            entityType: 'model',
+            entityId: 'test_id',
+            entityName: 'test_name',
+            newValue: created,
+        }));
 
     });
     test('the method addNewAdaptationModel should use ProjectService', ()=>{
 
         //Arrange
-        let createAdaptationModelMock = jest.spyOn(ProjectService.prototype, "createAdaptationModel").mockImplementation(() => {});
+        let createAdaptationModelMock = jest.spyOn(ProjectService.prototype, "createAdaptationModel").mockImplementation(() => created);
         let raiseEventAdaptationModelModelMock = jest.spyOn(ProjectService.prototype, "raiseEventAdaptationModelModel").mockImplementation(() => {});
         let saveProjectMock = jest.spyOn(ProjectService.prototype, "saveProject").mockImplementation(() => {});
+        let historyMock = spyOnHistory();
 
         let project_service = new ProjectService();
         let treeMenu = new TreeMenu(project_service);
@@ -545,14 +615,23 @@ describe('Testing the Tree menu', ()=>{
         treeMenu.props.projectService = project_service;
 
         //Act
-        treeMenu.addNewAdaptationModel('test_language_name');
+        treeMenu.addNewAdaptationModel('test_language_name', 'test_language_id', 'test_name', 'test_description', 'test_author', 'test_source');
 
         // Assert
         expect(createAdaptationModelMock).toHaveBeenCalledTimes(1);
-        expect(createAdaptationModelMock).toHaveBeenCalledWith(project_service.project, 'test_language_name');
+        expect(createAdaptationModelMock).toHaveBeenCalledWith(project_service.project, 'test_language_name', 'test_language_id', 'test_name', 'test_description', 'test_author', 'test_source');
         expect(raiseEventAdaptationModelModelMock).toHaveBeenCalledTimes(1);
+        expect(raiseEventAdaptationModelModelMock).toHaveBeenCalledWith(created);
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(historyMock).toHaveBeenCalledTimes(1);
+        expect(historyMock).toHaveBeenCalledWith(expect.objectContaining({
+            actionType: 'MODEL_CREATED',
+            entityType: 'model',
+            entityId: 'test_id',
+            entityName: 'test_name',
+            newValue: created,
+        }));
 
     });
     test('the method viewMenuTree_addListener should use ProjectService and removeHidden', ()=>{

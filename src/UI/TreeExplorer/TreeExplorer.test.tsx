@@ -1,103 +1,79 @@
-import {render, screen} from "@testing-library/react";
+import {fireEvent, render, screen, within} from "@testing-library/react";
 import '@testing-library/jest-dom/extend-expect';
 import TreeExplorer from "./TreeExplorer";
 import ProjectService from "../../Application/Project/ProjectService";
 
 
+// The tree only shows an open project
+const renderTree = () => {
+    const project_service = new ProjectService();
+    project_service.project.name = "VariaMos Project Name";
+    project_service.createLPS(project_service.project, "Product line name", "System", "Retail");
+    project_service.setProjectLoaded(true);
+    render(<TreeExplorer projectService={project_service} />);
+};
+
+// An item of the tree by its label, with the folder drawn under it
+const getItem = (label: string, folderLabel: string) => {
+    const item = screen.getByTitle(label).closest(".TreeItem") as HTMLElement;
+    return {
+        expander: item.querySelector(".lps") as HTMLElement,
+        folder: () => within(item).queryByTitle(folderLabel),
+    };
+};
+
 describe('On render, all elements of the component should appear', ()=>{
     test('The name of the project should appear on the screen', ()=>{
-
-        //Arrange
-        let project_service = new ProjectService();
-        project_service.project.name = "VariaMos Project Name"
-        render(<TreeExplorer projectService={project_service} />);
-
-        //Assert
-        expect(screen.getByText(/variamos project name/i)).toBeVisible();
+        renderTree();
+        expect(screen.getByText("VariaMos Project Name")).toBeVisible();
     });
 
     test('The name of the product line should appear on the screen', ()=>{
-
-        //Arrange
-        let project_service = new ProjectService();
-        project_service.project.name = "Product Line Name"
-        // @ts-ignore
-        project_service.project.productLines = ['Product line name']
-        render(<TreeExplorer projectService={project_service} />);
-
-        //Assert
-        expect(screen.getByText(/product line name/i)).toBeVisible();
+        renderTree();
+        expect(screen.getByText("Product line name")).toBeVisible();
     });
 
     test('Domain engineering should appear on the screen', ()=>{
-
-        //Arrange
-        let project_service = new ProjectService();
-        project_service.project.name = "Product Line Name"
-        // @ts-ignore
-        project_service.project.productLines = ['Product line name']
-        render(<TreeExplorer projectService={project_service} />);
-
-        //Assert
-        expect(screen.getByText(/domain engineering/i)).toBeVisible();
+        renderTree();
+        expect(screen.getByText("Domain engineering")).toBeVisible();
     });
 
     test('Application engineering should appear on the screen', ()=>{
-
-        //Arrange
-        let project_service = new ProjectService();
-        project_service.project.name = "Product Line Name"
-        // @ts-ignore
-        project_service.project.productLines = ['Product line name']
-        render(<TreeExplorer projectService={project_service} />);
-
-        //Assert
-        expect(screen.getByText(/application engineering/i)).toBeVisible();
-
+        renderTree();
+        expect(screen.getByText("Application engineering")).toBeVisible();
     });
-
 })
 
 describe('The collaspe feature should be functional',()=>{
 
-    test('When you left click on "Application Engineering" the + should become -', ()=>{
-
+    test.each([
+        ['Application engineering', 'Applications'],
+        ['Domain engineering', 'Models'],
+    ])('A click on the - of "%s" should hide its content and show a +', (label, folderLabel)=>{
         //Arrange
-        let project_service = new ProjectService();
-        project_service.project.name = "Product Line Name"
-        // @ts-ignore
-        project_service.project.productLines = ['Product line name']
-        render(<TreeExplorer projectService={project_service} />);
-
-
-        const clickableElement = screen.getByText(/application engineering/i);
-        expect(clickableElement).toHaveAttribute("class", "fa fa-plus-square fa-minus-square-o appE");
+        renderTree();
+        const { expander, folder } = getItem(label, folderLabel);
+        expect(folder()).toBeVisible();
+        expect(expander).toHaveClass("fa-minus-square-o");
         //Act
-        clickableElement.click();
+        fireEvent.click(expander);
         //Assert
-        expect(clickableElement).not.toHaveAttribute("class", "fa fa-plus-square fa-minus-square-o appE")
-
-    });
-
-    test('When you left click on "Domain Engineering" the + should become -', ()=>{
-
-        //Arrange
-        let project_service = new ProjectService();
-        project_service.project.name = "Product Line Name"
-        // @ts-ignore
-        project_service.project.productLines = ['Product line name']
-        render(<TreeExplorer projectService={project_service} />);
-
-        const clickableElement = screen.getByText(/domain engineering/i);
-        expect(clickableElement).toHaveAttribute("class", "fa fa-plus-square fa-minus-square-o domainE");
-        //Act
-        clickableElement.click();
-        //Assert
-        expect(clickableElement).not.toHaveAttribute("class", "fa fa-plus-square fa-minus-square-o domainE")
+        expect(folder()).toBeNull();
+        expect(expander).toHaveClass("fa-plus-square-o");
+        expect(expander).not.toHaveClass("fa-minus-square-o");
     });
 })
 
 describe('Each method should be functional',()=>{
+
+    // Where the user clicked, and the context menu opened there
+    const click = {clientX: 12, clientY: 34};
+    const menuAtClick = {showContextMenu: true, contextMenuX: 12, contextMenuY: 34};
+
+    afterEach(()=>{
+        // The spies replace methods of the prototypes: put the real ones back
+        jest.restoreAllMocks();
+    });
 
     test('btn_viewDomainModel should use ProjectServices', ()=>{
 
@@ -193,10 +169,8 @@ describe('Each method should be functional',()=>{
         // @ts-ignore
         treeExplorer.props.projectService = project_service;
 
-        let e = {"target": {
-            "id": "test_id"
-            }}
-        console.log(e.target.id)
+        let e = {target: {props: {dataKey: "test_id"}}, event: click};
+        let setStateMock = jest.spyOn(TreeExplorer.prototype, "setState").mockImplementation(() => {});
         //Act
         treeExplorer.updateLpSelected(e, 667);
 
@@ -207,6 +181,7 @@ describe('Each method should be functional',()=>{
         expect(updateAppEngSelectedMock).not.toHaveBeenCalled();
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(setStateMock).toHaveBeenCalledWith(menuAtClick);
 
     });
     test('updateLpSelected should use ProjectServices with domainEngineering', ()=>{
@@ -221,10 +196,8 @@ describe('Each method should be functional',()=>{
         // @ts-ignore
         treeExplorer.props.projectService = project_service;
 
-        let e = {"target": {
-                "id": "domainEngineering"
-            }}
-        console.log(e.target.id)
+        let e = {target: {props: {dataKey: "domainEngineering"}}, event: click};
+        let setStateMock = jest.spyOn(TreeExplorer.prototype, "setState").mockImplementation(() => {});
         //Act
         treeExplorer.updateLpSelected(e, 667);
 
@@ -236,6 +209,7 @@ describe('Each method should be functional',()=>{
         expect(updateAppEngSelectedMock).not.toHaveBeenCalled();
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(setStateMock).toHaveBeenCalledWith(menuAtClick);
 
     });
     test('updateLpSelected should use ProjectServices with applicationEngineering', ()=>{
@@ -250,10 +224,8 @@ describe('Each method should be functional',()=>{
         // @ts-ignore
         treeExplorer.props.projectService = project_service;
 
-        let e = {"target": {
-                "id": "applicationEngineering"
-            }}
-        console.log(e.target.id)
+        let e = {target: {props: {dataKey: "applicationEngineering"}}, event: click};
+        let setStateMock = jest.spyOn(TreeExplorer.prototype, "setState").mockImplementation(() => {});
         //Act
         treeExplorer.updateLpSelected(e, 667);
 
@@ -265,6 +237,7 @@ describe('Each method should be functional',()=>{
         expect(updateAppEngSelectedMock).toHaveBeenCalledWith();
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(setStateMock).toHaveBeenCalledWith(menuAtClick);
 
     });
     test('updateApplicationSelected should use ProjectServices', ()=>{
@@ -278,13 +251,15 @@ describe('Each method should be functional',()=>{
         treeExplorer.props.projectService = project_service;
 
         //Act
-        treeExplorer.updateApplicationSelected(window.event,345, 667);
+        let setStateMock = jest.spyOn(TreeExplorer.prototype, "setState").mockImplementation(() => {});
+        treeExplorer.updateApplicationSelected({event: click},345, 667);
 
         // Assert
         expect(updateApplicationSelectedMock).toHaveBeenCalledTimes(1);
         expect(updateApplicationSelectedMock).toHaveBeenCalledWith(345,667);
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(setStateMock).toHaveBeenCalledWith(menuAtClick);
 
     });
     test('updateAdaptationSelected should use ProjectServices', ()=>{
@@ -298,13 +273,15 @@ describe('Each method should be functional',()=>{
         treeExplorer.props.projectService = project_service;
 
         //Act
-        treeExplorer.updateAdaptationSelected(window.event,345, 667, 910);
+        let setStateMock = jest.spyOn(TreeExplorer.prototype, "setState").mockImplementation(() => {});
+        treeExplorer.updateAdaptationSelected({event: click},345, 667, 910);
 
         // Assert
         expect(updateAdaptationSelectedMock).toHaveBeenCalledTimes(1);
         expect(updateAdaptationSelectedMock).toHaveBeenCalledWith(345,667,910);
         expect(saveProjectMock).toHaveBeenCalledTimes(1);
         expect(saveProjectMock).toHaveBeenCalledWith();
+        expect(setStateMock).toHaveBeenCalledWith(menuAtClick);
 
     });
     test('projectService_addListener should use ProjectServices', ()=>{
