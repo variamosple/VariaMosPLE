@@ -29,6 +29,7 @@ import LanguageUseCases from "../../Domain/ProductLineEngineering/UseCases/Langu
 import ProjectPersistenceUseCases from "../../Domain/ProductLineEngineering/UseCases/ProjectPersistenceUseCases";
 import { applicationModels, checkedContent, projectToCheck, sourceModelOf } from "./ConsistencyCheck";
 import { writeTabCopyAuthor } from "./TabCopy";
+import { RoleEnum } from "../../Domain/ProductLineEngineering/Enums/roleEnum";
 import {
   ModelLookupResult,
   default as ProjectManager,
@@ -902,8 +903,14 @@ export default class ProjectService {
     let user = this.getUser();
     this.dropStaleVerdicts();
     projectInformation.project = this._project;
+    const isNew = !projectInformation.id;
 
     let sc = (e) => {
+      // The service gives the creator of a project this role, and only
+      // answers with the id
+      if (isNew) {
+        e.role = RoleEnum.OWNER;
+      }
       me._projectInformation = e;
       if (successCallback) {
         successCallback(e);

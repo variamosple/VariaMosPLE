@@ -115,8 +115,19 @@ describe("The Save button", () => {
   });
 
   // Not true yet: the application has to change first
-  test.todo("saves a new project again under the id it received (it has no role yet: a copy is offered instead)");
   test.todo("says that a save failed (nothing catches the error of the request)");
+
+  test("saves a new project again under the id it received", async () => {
+    await openEditor("user");
+    clickSave();
+    await saveInDialog("My editors");
+    await waitFor(() => expect(dialog()).toBeNull());
+
+    await act(async () => { clickSave(); });
+
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(sent.map(({ body }) => body.id)).toEqual([null, "server_id"]);
+  });
 
   test.each([
     ["a viewer", "viewer", false, /don't have permission/],
