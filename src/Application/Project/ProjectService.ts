@@ -69,9 +69,12 @@ export default class ProjectService {
   private _languages: any = this.getLanguagesByUser();
   private _externalFunctions: ExternalFuntion[] = [];
   private _externalFunctionsRequest = 0;
-  private _project: Project = this.createProject("");
+  // Created empty: the copy of the tab is read by the page, once it knows who
+  // is signed in
+  private _project: Project = this.projectManager.createProject("");
   private _projectInformation: ProjectInformation;
   private _isProjectLoaded: boolean = false;
+  private _isAccountChanged: boolean = false;
   private treeItemSelected: string = "";
   private treeIdItemSelected: string = "";
   private productLineSelected: number = 0;
@@ -128,6 +131,23 @@ export default class ProjectService {
 
   public setProjectLoaded(value: boolean): void {
     this._isProjectLoaded = value;
+  }
+
+  /**
+   * Set while another account is signed in on this browser: the project in
+   * memory belongs to the account shown, and a request would carry the cookie
+   * of the other one.
+   */
+  public setAccountChanged(value: boolean): void {
+    this._isAccountChanged = value;
+  }
+
+  /** Says why, and returns true, when nothing may be saved on the server. */
+  public refusesServerSave(): boolean {
+    if (this._isAccountChanged) {
+      alert("Not saved: another account is now signed in on this browser. Sign in again with your account in another tab to save, or reload the page to continue with the new account.");
+    }
+    return this._isAccountChanged;
   }
 
   public getProject(): Project {
@@ -875,6 +895,9 @@ export default class ProjectService {
   };
 
   saveProjectInServer(projectInformation: ProjectInformation, successCallback: any, errorCallback: any): void {
+    if (this.refusesServerSave()) {
+      return;
+    }
     let me = this;
     let user = this.getUser();
     this.dropStaleVerdicts();
@@ -903,6 +926,9 @@ export default class ProjectService {
   }
 
   saveConfigurationInServer(configurationInformation: ConfigurationInformation, successCallback: any, errorCallback: any): void {
+    if (this.refusesServerSave()) {
+      return;
+    }
     let me = this;
     let user = this.getUser();
 

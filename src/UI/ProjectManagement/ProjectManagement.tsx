@@ -116,6 +116,10 @@ class ProjectManagement extends Component<Props, State> {
   }
 
   projectService_addListener(e: any) {
+    // The copy of the tab is read after this component is created
+    if (!this.state.projectName) {
+      this.setState({ projectName: this.props.projectService.project.name });
+    }
     this.forceUpdate();
     this.loadProject();
   }

@@ -198,6 +198,11 @@ export default function SaveDialog({
     if (!projectInformation.name) {
       return;
     }
+    // Before the new ids: a refused copy must leave the open project as it is
+    if (projectService.refusesServerSave()) {
+      handleCloseCallback();
+      return;
+    }
     console.log("Project:", projectService.getProject());
     projectService.regenerateIds();
     projectService.saveProjectInServer(projectInformation, null, null);
