@@ -41,7 +41,9 @@ import {
 } from "./SaveState";
 import {
   clearTabCopy,
+  isTabCopyClosed,
   isTabCopyUnsaved,
+  onTabCopyClosing,
   readTabCopy,
   readTabCopyOrigin,
   TAB_COPY_KEY,
@@ -1182,7 +1184,7 @@ export default class ProjectService {
 
   /** What to say about the open project, or null without one. */
   public getSaveState(content?: string): SaveState | null {
-    if (!this._isProjectLoaded) {
+    if (!this._isProjectLoaded || isTabCopyClosed()) {
       return null;
     }
     const changed = this.isChanged(content ?? JSON.stringify(this._project));
@@ -1207,7 +1209,7 @@ export default class ProjectService {
   /** Brings the copy of the tab up to date and tells what changed. */
   public refreshSaveState(): void {
     let content: string | undefined;
-    if (this._isProjectLoaded && !this._isTabCopyHeld) {
+    if (this._isProjectLoaded && !this._isTabCopyHeld && !isTabCopyClosed()) {
       content = JSON.stringify(this._project);
       if (content !== sessionStorage.getItem(TAB_COPY_KEY)) {
         this.writeTabCopy();
@@ -1245,8 +1247,10 @@ export default class ProjectService {
 
   public addSaveStateListener(listener: (state: SaveState | null) => void): () => void {
     this._saveStateListeners.add(listener);
+    const stopClosing = onTabCopyClosing(() => this.refreshSaveState());
     return () => {
       this._saveStateListeners.delete(listener);
+      stopClosing();
     };
   }
 
@@ -1391,7 +1395,7 @@ export default class ProjectService {
   }
 
   private writeTabCopy(): void {
-    if (this._isTabCopyHeld) {
+    if (this._isTabCopyHeld || isTabCopyClosed()) {
       return;
     }
     const previous = sessionStorage.getItem(TAB_COPY_KEY);

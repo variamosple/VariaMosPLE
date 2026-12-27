@@ -3,7 +3,7 @@ import {
   SessionInfoResponse,
 } from "@variamosple/variamos-components";
 import axios from "axios";
-import { clearTabCopy } from "../../Application/Project/TabCopy";
+import { clearTabCopy, setTabCopyClosed } from "../../Application/Project/TabCopy";
 import { ADMIN_CLIENT } from "../../Infraestructure/AxiosConfig";
 
 // The session check runs every minute. Only a 401 or a 403 means that the
@@ -109,13 +109,20 @@ export const getSessionInfo = (): Promise<
 };
 
 export const requestLogout = (): Promise<ResponseModel<void>> => {
-  // Nothing of this user stays in the tab, whatever the answer of the admin
+  // Nothing of this user stays in the tab, whatever the answer of the admin,
+  // and the open editor must not write it back while the page leaves
+  setTabCopyClosed(true);
   clearTabCopy();
   forgetSessionInfo();
 
   return ADMIN_CLIENT.post("/auth/logout")
     .then(() => {})
     .catch((error) => {
+      // Refused for another reason than a session already over: the user stays
+      // signed in and keeps working
+      if (!isSessionEnd(error)) {
+        setTabCopyClosed(false);
+      }
       if (axios.isAxiosError(error)) {
         console.error("Axios error:", error.message);
 

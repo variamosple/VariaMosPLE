@@ -20,7 +20,11 @@ const KEPT = " Your changes are kept in this tab.";
 /** Why a save failed, in words for the person who saved. */
 export function failureReason(error: any): string {
   const status = error?.response?.status;
-  if (status === 401) return "your session has ended.";
+  if (status === 401) {
+    return error.isSessionOpen
+      ? "the server did not accept your session, save again."
+      : "your session has ended.";
+  }
   if (status === 403) return "you do not have permission to save this project.";
   if (status === 404) return "this project no longer exists on the server.";
   if (status) return `the server returned an error (${status}).`;

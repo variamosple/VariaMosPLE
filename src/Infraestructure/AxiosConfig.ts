@@ -3,7 +3,7 @@ import { Config } from "../Config";
 
 // The session token travels only in the httpOnly cookie of the admin
 // (withCredentials). It is never read from the browser storage: any script
-// of the page could read it there (EV-117, EV-124).
+// of the page could read it there.
 
 export const ADMIN_CLIENT = axios.create({
   baseURL: Config.SERVICES.urlBackEndAdmin,

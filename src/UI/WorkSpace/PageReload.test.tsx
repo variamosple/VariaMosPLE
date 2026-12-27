@@ -71,7 +71,9 @@ beforeAll(() => {
   });
 });
 
-const loadPage = async (user: User, getSessionInfo: () => Promise<any> = pending) => {
+// "behindSignIn" puts the dashboard behind the sign-in wrapper of the router,
+// which is where the session says that it has ended
+const loadPage = async (user: User, getSessionInfo: () => Promise<any> = pending, behindSignIn = false) => {
   cleanup();
   jest.resetModules();
 
@@ -79,7 +81,7 @@ const loadPage = async (user: User, getSessionInfo: () => Promise<any> = pending
   PROJECTS_CLIENT.defaults.adapter = (config: any) =>
     config.url === "/getUser" ? answer(config, { data: { user } }) : server(config);
 
-  const { SessionProvider } = require("@variamosple/variamos-components");
+  const { AuthWrapper, SessionProvider } = require("@variamosple/variamos-components");
   const { HashRouter } = require("react-router-dom");
   const { RouterProvider } = require("../../core/context/RouterContext/RouterContext");
   const ProjectService = require("../../Application/Project/ProjectService").default;
@@ -92,7 +94,9 @@ const loadPage = async (user: User, getSessionInfo: () => Promise<any> = pending
       <SessionProvider loginUrl="/login" getSessionInfo={getSessionInfo} requestLogout={pending}>
         <HashRouter>
           <RouterProvider>
-            <DashBoard />
+            {behindSignIn
+              ? <AuthWrapper redirectPath="/login"><DashBoard /></AuthWrapper>
+              : <DashBoard />}
           </RouterProvider>
         </HashRouter>
       </SessionProvider>
@@ -440,13 +444,23 @@ describe("When another account signs in from another tab", () => {
   });
 });
 
-// The page tells the browser about work that is not saved
+// The page tells the browser and the session about work that is not saved
 describe("With work that is not saved", () => {
+  let signedOut: boolean;
+  let checks: number;
+  const getSessionInfo = () => {
+    checks++;
+    return Promise.resolve(signedOut ? { errorCode: 401 } : { data: { user: userA } });
+  };
+
   beforeEach(() => {
+    signedOut = false;
+    checks = 0;
     server = pending;
   });
 
   afterEach(() => {
+    require("../../Application/Project/TabCopy").setTabCopyClosed(false);
     jest.restoreAllMocks();
   });
 
@@ -488,6 +502,68 @@ describe("With work that is not saved", () => {
     await act(async () => { window.dispatchEvent(new Event("pagehide")); });
 
     expect(sessionStorage.getItem("Project")).toContain("Last words");
+  });
+
+  test("signing out leaves no copy, even when the page goes afterwards", async () => {
+    const service = await loadPage(userA);
+    await work(service);
+    const { requestLogout } = require("../../DataProvider/Services/authService");
+    const { ADMIN_CLIENT } = require("../../Infraestructure/AxiosConfig");
+    jest.spyOn(ADMIN_CLIENT, "post").mockResolvedValue({});
+
+    await act(async () => { await requestLogout(); });
+    await rename(service, "After sign out");
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+
+    expect(sessionStorage.getItem("Project")).toBeNull();
+    expect(closingAsks()).toBe(false);
+  });
+
+  test("a refused sign out keeps the copy going", async () => {
+    const service = await loadPage(userA);
+    await work(service);
+    const { requestLogout } = require("../../DataProvider/Services/authService");
+    const { ADMIN_CLIENT } = require("../../Infraestructure/AxiosConfig");
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    jest.spyOn(console, "log").mockImplementation(() => undefined);
+    jest.spyOn(ADMIN_CLIENT, "post").mockRejectedValue(new Error("unreachable"));
+
+    await act(async () => { await requestLogout(); });
+    await rename(service, "Still here");
+
+    expect(sessionStorage.getItem("Project")).toContain("Still here");
+  });
+
+  test("a refused session is checked at once, and the editor stays", async () => {
+    const service = await loadPage(userA, getSessionInfo, true);
+    await saved(service);
+    await rename(service, "Changed");
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    server = refuse(401);
+    signedOut = true;
+    const before = checks;
+
+    await act(async () => { fireEvent.click(screen.getByTitle("Save project")); });
+
+    expect(checks).toBeGreaterThan(before);
+    expect(screen.getByText(/Your session has ended. Your input is still on this page/)).toBeVisible();
+    expect(screen.getByRole("status", { name: "Save state" })).toHaveTextContent(
+      "Save failed: your session has ended. Your changes are kept in this tab.");
+    expect(screen.getByTitle("Save project")).toBeVisible();
+  });
+
+  test("a refusal while the session is open does not say it ended", async () => {
+    const service = await loadPage(userA, getSessionInfo, true);
+    await saved(service);
+    await rename(service, "Changed");
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    server = refuse(401);
+
+    await act(async () => { fireEvent.click(screen.getByTitle("Save project")); });
+
+    expect(screen.getByRole("status", { name: "Save state" })).toHaveTextContent(
+      "Save failed: the server did not accept your session, save again.");
+    expect(screen.queryByText(/Your session has ended/)).toBeNull();
   });
 
   test("a guest is still warned after a reload", async () => {
