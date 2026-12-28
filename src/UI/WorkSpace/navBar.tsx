@@ -9,6 +9,7 @@ import { SessionUser } from "@variamosple/variamos-components";
 import { FaHistory } from "react-icons/fa";
 import "./NavBar.css";
 import GlobalHistoryPanel from "../HistoryProject/GlobalHistoryPanel";
+import SaveStatus from "./SaveStatus";
 import { RoleEnum } from "../../Domain/ProductLineEngineering/Enums/roleEnum";
 
 interface Props {
@@ -48,6 +49,10 @@ class navBar extends Component<Props, State> {
       this.exportProject();
       return;
     }
+    // The first send of this project is on its way: its id is not known yet
+    if (this.props.projectService.isBeingCreated()) {
+      return;
+    }
     const projectInfo = this.props.projectService.getProjectInformation();
     const currentUser = this.props.projectService.getUser();
 
@@ -72,7 +77,7 @@ class navBar extends Component<Props, State> {
     let me = this;
     if (this.props.projectService.isGuessUser()) {
       this.exportProject();
-    } else {
+    } else if (!this.props.projectService.isBeingCreated()) {
       this.handleShowSaveModal();
     }
   }
@@ -527,8 +532,7 @@ class navBar extends Component<Props, State> {
             Project Management
           </button>
         </div>
-        <div>
-        </div>
+        <SaveStatus projectService={this.props.projectService} />
         <div>
           {!this.state.show_save_modal ? (
             null

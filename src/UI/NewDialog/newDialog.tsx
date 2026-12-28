@@ -196,6 +196,9 @@ export default function NewDialog({
     e.preventDefault();
     let projectId = e.target.attributes["data-id"].value;
     let template = JSON.parse(e.target.attributes["data-template"].value);
+    if (!projectService.confirmReplace()) {
+      return;
+    }
     projectService.openProjectInServer(projectId, template);
     handleCloseCallback();
   }
@@ -250,6 +253,10 @@ export default function NewDialog({
   const uploadInput_onChange = (e) => {
     var uploadInput = e.target;
     var file = uploadInput.files[0]; // Get the selected file
+    if (file && !projectService.confirmReplace()) {
+      uploadInput.value = "";
+      return;
+    }
     if (file) {
       // Create a FileReader object
       var reader = new FileReader();
@@ -276,6 +283,9 @@ export default function NewDialog({
       return;
     }
     
+    if (!projectService.confirmReplace()) {
+      return;
+    }
     let project = projectService.createNewProject(projectName, productLineName, productLineType, productLineDomain);
     projectService.setProjectInformation(null);
     projectService.updateProject(project, null);
@@ -300,11 +310,8 @@ export default function NewDialog({
         handleCloseCallback();
       };
       
-      const saveErrorCallback = (error) => {
-        console.error("Error saving project:", error);
-        alert("Error saving project: " + JSON.stringify(error));
-        handleCloseCallback();
-      };
+      // The line under the icons says why
+      const saveErrorCallback = () => handleCloseCallback();
       
       projectService.saveProjectInServer(projectInformation, saveSuccessCallback, saveErrorCallback);
     } else {

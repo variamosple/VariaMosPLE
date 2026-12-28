@@ -29,13 +29,28 @@ import LanguageUseCases from "../../Domain/ProductLineEngineering/UseCases/Langu
 import ProjectPersistenceUseCases from "../../Domain/ProductLineEngineering/UseCases/ProjectPersistenceUseCases";
 import { applicationModels, checkedContent, projectToCheck, sourceModelOf } from "./ConsistencyCheck";
 import {
+  CONFIRM_REPLACE,
+  failureMessage,
+  failureReason,
+  NEVER_SAVED,
+  NOT_DOWNLOADED,
+  SAVED,
+  SaveState,
+  SAVING,
+  UNSAVED,
+} from "./SaveState";
+import {
   clearTabCopy,
+  isTabCopyClosed,
+  isTabCopyUnsaved,
+  onTabCopyClosing,
   readTabCopy,
   readTabCopyOrigin,
   TAB_COPY_KEY,
   TabCopyChoice,
   writeTabCopyAuthor,
   writeTabCopyOrigin,
+  writeTabCopyUnsaved,
 } from "./TabCopy";
 import { RoleEnum } from "../../Domain/ProductLineEngineering/Enums/roleEnum";
 import {
@@ -59,6 +74,14 @@ import { UpdatedElementEventArg } from "./Events/UpdatedElementEventArg";
 const COPY_UNREADABLE = "The copy of your project in this tab could not be read. Open your project again.";
 const COPY_KEPT = "The project could not be opened. Your copy is kept in this tab: reload the page to try again.";
 const NOT_A_PROJECT = "This file could not be read as a VariaMos project.";
+
+interface SaveRequest {
+  projectInformation: ProjectInformation;
+  project: Project;
+  generation: number;
+  successCallbacks: any[];
+  errorCallbacks: any[];
+}
 
 
 export default class ProjectService {
@@ -93,6 +116,18 @@ export default class ProjectService {
   // Set while the copy of the tab waits to be brought back: nothing may
   // overwrite it until another project is opened
   private _isTabCopyHeld: boolean = false;
+  // Counts the projects opened in this page: an answer of the server for one
+  // of them must not change another one
+  private _generation: number = 0;
+  // Content of a project the server does not know, as the user received it
+  private _baseline?: string;
+  private _sending?: { generation: number; isNew: boolean };
+  private _waitingSaves: SaveRequest[] = [];
+  private _saveFailure?: { generation: number; reason: string };
+  private _saveStateListeners = new Set<(state: SaveState | null) => void>();
+  private _lastSaveState: string = "null";
+  private _isChangeNoted: boolean = false;
+  private _isDiscarding: boolean = false;
   private treeItemSelected: string = "";
   private treeIdItemSelected: string = "";
   private productLineSelected: number = 0;
@@ -823,7 +858,9 @@ export default class ProjectService {
   createNewProject(projectName: string, productLineName: string, type: string, domain: string) {
     let project = this.projectManager.createProject(projectName);
     this.createLPS(project, productLineName, type, domain);
+    this._generation++;
     this._serverState = undefined;
+    this._baseline = JSON.stringify(project);
     this.setProjectLoaded(true);
     return project;
   }
@@ -856,6 +893,8 @@ export default class ProjectService {
       this.checkedContents.clear();
       this._projectInformation = new ProjectInformation(null, null, this._project.name, null, false, null, null, null, new Date(), false);
       this._serverState = undefined;
+      this._generation++;
+      this._baseline = JSON.stringify(this._project);
       this.setProjectLoaded(true);
     }
     this.raiseEventUpdateProject(this._project, null);
@@ -910,6 +949,8 @@ export default class ProjectService {
     }
 
     this._project = projectInformation.project;
+    this._generation++;
+    this._baseline = this._serverState ? undefined : JSON.stringify(this._project);
     this.checkedContents.clear();
     this._projectInformation = projectInformation;
     this._currentModel = null;
@@ -922,6 +963,8 @@ export default class ProjectService {
     }
     this.raiseEventUpdateProject(this._project, null);
 
+    this.refreshSaveState();
+
     this.handleCollaborativeProject(this._project.id, projectInformation).catch(
       (error) => console.error("Could not join the collaboration room:", error)
     );
@@ -933,6 +976,9 @@ export default class ProjectService {
     this.checkedContents.clear();
     this._projectInformation = undefined;
     this._serverState = undefined;
+    this._generation++;
+    // Read before the copy is written again
+    this._baseline = isTabCopyUnsaved() ? "" : JSON.stringify(this._project);
     this.setProjectLoaded(true);
     this.writeTabCopy();
     this.raiseEventUpdateProject(this._project, null);
@@ -1034,38 +1080,204 @@ export default class ProjectService {
     if (this.refusesServerSave()) {
       return;
     }
-    let me = this;
-    let user = this.getUser();
-    this.dropStaleVerdicts();
-    projectInformation.project = this._project;
-    const isNew = !projectInformation.id;
-    const sent = JSON.stringify(this._project);
+    const request: SaveRequest = {
+      projectInformation,
+      project: this._project,
+      generation: this._generation,
+      successCallbacks: successCallback ? [successCallback] : [],
+      errorCallbacks: errorCallback ? [errorCallback] : [],
+    };
+    if (!this._sending) {
+      this.sendProject(request);
+    } else if (!this.isBeingCreated()) {
+      // A project on its way to be created would be created twice
+      this.waitForSend(request);
+    }
+  }
 
-    let sc = (e) => {
+  /** True while the open project is sent for the first time. */
+  public isBeingCreated(): boolean {
+    return !!this._sending?.isNew && this._sending.generation === this._generation;
+  }
+
+  private waitForSend(request: SaveRequest): void {
+    const id = request.projectInformation.id;
+    const same = this._waitingSaves.find(
+      (waiting) => waiting.generation === request.generation && waiting.projectInformation.id === id
+    );
+    if (same) {
+      same.projectInformation = request.projectInformation;
+      same.successCallbacks.push(...request.successCallbacks);
+      same.errorCallbacks.push(...request.errorCallbacks);
+      return;
+    }
+    if (!id) {
+      // A copy was asked: the project it comes from is left as it was sent
+      this._waitingSaves = this._waitingSaves.filter((waiting) => waiting.generation !== request.generation);
+    }
+    this._waitingSaves.push(request);
+  }
+
+  private sendProject(request: SaveRequest): void {
+    const { projectInformation, generation } = request;
+    // The open project may have been replaced since the request was made
+    const project = generation === this._generation ? this._project : request.project;
+    if (generation === this._generation) {
+      this.dropStaleVerdicts();
+    }
+    projectInformation.project = project;
+    const isNew = !projectInformation.id;
+    const sent = JSON.stringify(project);
+    this._sending = { generation, isNew };
+
+    const sc = (e) => {
       // The service gives the creator of a project this role, and only
       // answers with the id
       if (isNew) {
         e.role = RoleEnum.OWNER;
       }
-      me._projectInformation = e;
+      this._sending = undefined;
+      this._saveFailure = undefined;
       // Unless another project was opened while the answer was on its way
-      if (e.project === me._project) {
-        me._serverState = { projectId: e.id, content: sent };
-        me.writeTabCopy();
+      if (generation === this._generation) {
+        this._projectInformation = e;
+        this._serverState = { projectId: e.id, content: sent };
+        this.writeTabCopy();
       }
-      if (successCallback) {
-        successCallback(e);
+      request.successCallbacks.forEach((callback) => callback(e));
+      this.sendWaiting(projectInformation, sent);
+    };
+
+    const ec = (error) => {
+      this._sending = undefined;
+      const reason = failureReason(error);
+      this._saveFailure = { generation, reason };
+      alertify.error(failureMessage(reason, true));
+      request.errorCallbacks.forEach((callback) => callback(error));
+      this.sendWaiting();
+    };
+
+    this.refreshSaveState();
+    this.projectPersistenceUseCases.saveProject(this.getUser(), projectInformation, sc, ec);
+  }
+
+  /** Sends what was asked during the last send, unless the server has it. */
+  private sendWaiting(saved?: ProjectInformation, content?: string): void {
+    while (!this._sending && this._waitingSaves.length) {
+      const next = this._waitingSaves.shift();
+      const project = next.generation === this._generation ? this._project : next.project;
+      if (saved && next.projectInformation.id === saved.id && JSON.stringify(project) === content) {
+        next.successCallbacks.forEach((callback) => callback(saved));
+      } else {
+        this.sendProject(next);
       }
     }
-    this.projectPersistenceUseCases.saveProject(user, projectInformation, sc, errorCallback);
+    this.refreshSaveState();
+  }
+
+  private isChanged(content: string): boolean {
+    if (this._serverState) {
+      return content !== this._serverState.content;
+    }
+    return content !== this._baseline || this._saveFailure?.generation === this._generation;
+  }
+
+  /** What to say about the open project, or null without one. */
+  public getSaveState(content?: string): SaveState | null {
+    if (!this._isProjectLoaded || isTabCopyClosed()) {
+      return null;
+    }
+    const changed = this.isChanged(content ?? JSON.stringify(this._project));
+    if (this.isGuessUser()) {
+      return changed ? { message: NOT_DOWNLOADED, tone: "warning", holdsUnsaved: true } : null;
+    }
+    if (this._sending?.generation === this._generation) {
+      return { message: SAVING, tone: "muted", holdsUnsaved: changed };
+    }
+    if (this._saveFailure?.generation === this._generation) {
+      const message = failureMessage(this._saveFailure.reason, changed);
+      return { message, tone: "danger", holdsUnsaved: changed };
+    }
+    if (this._serverState) {
+      return changed
+        ? { message: UNSAVED, tone: "warning", holdsUnsaved: true }
+        : { message: SAVED, tone: "muted", holdsUnsaved: false };
+    }
+    return { message: NEVER_SAVED, tone: "warning", holdsUnsaved: changed };
+  }
+
+  /** Brings the copy of the tab up to date and tells what changed. */
+  public refreshSaveState(): void {
+    let content: string | undefined;
+    if (this._isProjectLoaded && !this._isTabCopyHeld && !isTabCopyClosed()) {
+      content = JSON.stringify(this._project);
+      if (content !== sessionStorage.getItem(TAB_COPY_KEY)) {
+        this.writeTabCopy();
+      } else if (!this._serverState && this._baseline !== undefined) {
+        writeTabCopyUnsaved(this.isChanged(content));
+      }
+    }
+    const state = this.getSaveState(content);
+    const key = JSON.stringify(state);
+    if (key !== this._lastSaveState) {
+      this._lastSaveState = key;
+      this._saveStateListeners.forEach((listener) => listener(state));
+    }
+  }
+
+  /** For a change made in place, such as a gesture on the canvas. */
+  public noteChange(): void {
+    if (this._isChangeNoted) {
+      return;
+    }
+    // Once for all the cells of the same gesture or rendering
+    this._isChangeNoted = true;
+    queueMicrotask(() => {
+      this._isChangeNoted = false;
+      this.refreshSaveState();
+    });
+  }
+
+  /** Last write of the copy, before the page goes. */
+  public keepWorkOnLeave(): void {
+    if (!this._isDiscarding) {
+      this.refreshSaveState();
+    }
+  }
+
+  public addSaveStateListener(listener: (state: SaveState | null) => void): () => void {
+    this._saveStateListeners.add(listener);
+    const stopClosing = onTabCopyClosing(() => this.refreshSaveState());
+    return () => {
+      this._saveStateListeners.delete(listener);
+      stopClosing();
+    };
+  }
+
+  /** Asks before the open project is replaced by another one. */
+  public confirmReplace(): boolean {
+    return !this.getSaveState()?.holdsUnsaved || window.confirm(CONFIRM_REPLACE);
+  }
+
+  /** The guest project the page opens with, restored from the tab or not. */
+  public startGuestProject(unsaved: boolean): void {
+    this._baseline = unsaved ? "" : JSON.stringify(this._project);
+    this.refreshSaveState();
   }
 
   deleteProjectInServer(projectInformation: ProjectInformation, successCallback: any, errorCallback: any): void {
     let me = this;
     let user = this.getUser();
+    const deletedId = projectInformation.id;
 
     let sc = (e) => {
       me._projectInformation = e;
+      // The open project itself: the server does not hold it any more
+      if (deletedId === me._serverState?.projectId) {
+        me._serverState = undefined;
+        me._baseline = "";
+        me.refreshSaveState();
+      }
       if (successCallback) {
         successCallback(e);
       }
@@ -1179,10 +1391,11 @@ export default class ProjectService {
   saveProject(): void {
     this.dropStaleVerdicts();
     this.writeTabCopy();
+    this.noteChange();
   }
 
   private writeTabCopy(): void {
-    if (this._isTabCopyHeld) {
+    if (this._isTabCopyHeld || isTabCopyClosed()) {
       return;
     }
     const previous = sessionStorage.getItem(TAB_COPY_KEY);
@@ -1191,6 +1404,9 @@ export default class ProjectService {
 
     if (!this._serverState) {
       writeTabCopyOrigin(null);
+      if (this._baseline !== undefined) {
+        writeTabCopyUnsaved(this.isChanged(sessionStorage.getItem(TAB_COPY_KEY)));
+      }
       return;
     }
     const content = sessionStorage.getItem(TAB_COPY_KEY);
@@ -1204,12 +1420,19 @@ export default class ProjectService {
   }
 
   deleteProject(): void {
+    // Leaving the page must not write the dropped project back
+    this._isDiscarding = true;
     this.projectManager.deleteProject();
     window.location.reload();
   }
 
   exportProject() {
     this.utils.downloadFile(this._project.name + ".json", this._project);
+    // The file now holds the work of a project the server does not know
+    if (!this._serverState) {
+      this._baseline = JSON.stringify(this._project);
+      this.refreshSaveState();
+    }
   }
 
   /**

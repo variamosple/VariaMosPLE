@@ -2,7 +2,7 @@ import { useSession } from "@variamosple/variamos-components";
 import { FC, useEffect, useState } from "react";
 import { Pane, ResizablePanes } from "resizable-panes-react";
 import ProjectService from "../../Application/Project/ProjectService";
-import { dropTabCopyOfAnotherUser, TabCopyChoice } from "../../Application/Project/TabCopy";
+import { dropTabCopyOfAnotherUser, isTabCopyUnsaved, TabCopyChoice } from "../../Application/Project/TabCopy";
 import Layout from "../../core/components/Layout";
 import useWindowDimensions from "../../core/hooks/useWindowDimensions ";
 import DiagramEditor from "../DiagramEditor/DiagramEditor";
@@ -12,6 +12,7 @@ import TreeExplorer from "../TreeExplorer/TreeExplorer";
 import "./DashBoard.css";
 import ModelRenderer from "./ModelRenderer";
 import RestorePrompt from "./RestorePrompt";
+import UnsavedWorkGuard from "./UnsavedWorkGuard";
 
 // One service for the page, outside the component: when the session check
 // unmounts the editor for a moment, the project in memory is kept. Created
@@ -55,6 +56,8 @@ const DashBoard: FC<unknown> = () => {
         projectService.dropUnreadableTabCopy();
         // Si es Guest, crear proyecto por defecto
         if (projectService.isGuessUser()) {
+          // Read before the copy is written again
+          const unsaved = isTabCopyUnsaved();
           let project = projectService.createProject("My project");
           if (project.productLines.length == 0) {
             projectService.createLPS(project, "My product line", "System", "Retail");
@@ -62,6 +65,7 @@ const DashBoard: FC<unknown> = () => {
           projectService.updateProject(project, null);
           // Cambiar estado a cargado
           projectService.setProjectLoaded(true);
+          projectService.startGuestProject(unsaved);
         } else {
           // Si no es guest, mantener estado de no cargado (Por Defecto)
           projectService.setProjectLoaded(false);
@@ -78,6 +82,7 @@ const DashBoard: FC<unknown> = () => {
 
   return (
     <Layout>
+      <UnsavedWorkGuard projectService={projectService}/>
       <ProjectManagement projectService={projectService}/>
       {/* <NavBar projectService={projectService} /> */}
       <div className="w-100 h-100">

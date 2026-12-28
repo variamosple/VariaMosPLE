@@ -114,9 +114,6 @@ describe("The Save button", () => {
     expect(dialog()).toBeVisible();
   });
 
-  // Not true yet: the application has to change first
-  test.todo("says that a save failed (nothing catches the error of the request)");
-
   test("saves a new project again under the id it received", async () => {
     await openEditor("user");
     clickSave();
@@ -158,17 +155,22 @@ describe("The Save button", () => {
     expect(dialog()).toBeNull();
   });
 
-  test("keeps the work and its id while the service does not answer, and can send again", async () => {
+  test("keeps the work and its id while the service does not answer, and sends again after", async () => {
     const service = await openEditor("user");
     service.setProjectInformation(openedProject("owner"));
-    answer = () => new Promise(() => undefined);
+    let giveUp: (error: unknown) => void;
+    answer = () => new Promise((_resolve, reject) => { giveUp = reject; });
     await act(async () => { clickSave(); });
 
     expect(service.getProjectInformation().id).toBe("project_id");
     expect(service.project.productLines).toHaveLength(1);
 
-    answer = () => Promise.resolve({ data: { data: { id: "project_id" } } });
+    // One send at a time: this one waits for the first
     await act(async () => { clickSave(); });
+    expect(sent).toHaveLength(1);
+
+    answer = () => Promise.resolve({ data: { data: { id: "project_id" } } });
+    await act(async () => { giveUp({ request: {} }); });
     expect(sent.map(({ body }) => body.id)).toEqual(["project_id", "project_id"]);
   });
 });

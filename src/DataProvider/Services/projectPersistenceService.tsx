@@ -68,21 +68,30 @@ export default class ProjectPersistenceService {
     successCallback: any,
     errorCallback: any
   ): void {
-    try {
-      PROJECTS_CLIENT.post("/saveProject", projectInformation).then((res) => {
+    PROJECTS_CLIENT.post("/saveProject", projectInformation)
+      .then((res) => {
         let responseAPISuccess: ResponseAPISuccess = new ResponseAPISuccess();
         responseAPISuccess = Object.assign(responseAPISuccess, res.data);
         if (responseAPISuccess.message?.includes("Error")) {
           throw new Error(JSON.stringify(res.data));
         }
-        if (successCallback) {
-          projectInformation.id = responseAPISuccess.data["id"];
-          successCallback(projectInformation);
+        return responseAPISuccess.data["id"];
+      })
+      // Two handlers, not a catch: an error of the caller is not a failed save
+      .then(
+        (id) => {
+          if (successCallback) {
+            projectInformation.id = id;
+            successCallback(projectInformation);
+          }
+        },
+        (error) => {
+          console.error("Something wrong in saveProject Service: " + error?.message);
+          if (errorCallback) {
+            errorCallback(error);
+          }
         }
-      });
-    } catch (error) {
-      console.log("Something wrong in saveProject Service: " + error);
-    }
+      );
   }
 
   deleteProject(
