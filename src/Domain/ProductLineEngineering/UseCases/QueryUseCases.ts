@@ -1,6 +1,6 @@
 import axios from "axios";
 import ProjectService from "../../../Application/Project/ProjectService";
-import * as alertify from "alertifyjs";
+import { notify } from "../../../core/notifications/notifications";
 import { Query } from "../Entities/Query";
 import { slugify } from "../../../Addons/Library/Utils/Utils";
 import ProjectUseCases from "./ProjectUseCases";
@@ -43,7 +43,7 @@ export function semanticsForModel(
 ): string | null {
   const model = projectService.findModelById(projectService.project, modelId);
   if (!model) {
-    alertify.error("Select a model in the project tree first.");
+    notify.error("Select a model in the project tree first.");
     return null;
   }
   const current = projectService.currentLanguage;
@@ -56,7 +56,7 @@ export function semanticsForModel(
       candidate.name === model.type
   );
   if (!language?.semantics) {
-    alertify.error(
+    notify.error(
       `The language "${model.type}" of this model is not loaded or has no semantics.`
     );
     return null;
@@ -77,21 +77,21 @@ function errorInAnswer(response: any): string | null {
 }
 
 function sendQuery(translatorEndpoint: string, data: any): Promise<QueryAnswer | null> {
-  alertify.success("request sent ...");
+  notify.success("request sent ...");
   return axios
     .post(translatorEndpoint, { data })
     .then((response) => {
       const message = errorInAnswer(response);
       if (message) {
-        alertify.error(message);
+        notify.error(message);
         return null;
       }
       const { content, complete } = response.data.data;
-      alertify.success("request successful ...");
+      notify.success("request successful ...");
       return { content, complete: complete !== false };
     })
     .catch((error) => {
-      alertify.error(queryErrorMessage(error));
+      notify.error(queryErrorMessage(error));
       console.error(error);
       return null;
     });

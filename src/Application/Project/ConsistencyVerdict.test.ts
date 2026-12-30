@@ -1,12 +1,14 @@
 //@ts-nocheck
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 import axios from "axios";
 import ProjectService from "./ProjectService";
 
 jest.mock("axios");
 jest.mock("yjs", () => ({}));
 jest.mock("y-websocket", () => ({}));
-jest.mock("alertifyjs", () => ({ success: jest.fn(), error: jest.fn() }));
+jest.mock("../../core/notifications/notifications", () => ({
+  notify: { success: jest.fn(), error: jest.fn() },
+}));
 
 const property = (name, value) => ({ id: `${name}-id`, name, value });
 const feature = (name, type = "ConcreteFeature") => ({
@@ -42,7 +44,7 @@ function setup() {
 }
 
 const answer = (data) => axios.post.mockResolvedValue({ data: { data } });
-const errors = () => alertify.error.mock.calls.map(([text]) => text);
+const errors = () => notify.error.mock.calls.map(([text]) => text);
 async function inconsistent(s) {
   answer({ content: false });
   await s.service.solveConsistency(s.app);

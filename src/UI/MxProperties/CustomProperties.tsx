@@ -2,7 +2,7 @@ import React, { Component } from "react";
 import ProjectService from "../../Application/Project/ProjectService";
 import { Element } from "../../Domain/ProductLineEngineering/Entities/Element";
 import { Property } from "../../Domain/ProductLineEngineering/Entities/Property";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 import { Model } from "../../Domain/ProductLineEngineering/Entities/Model";
 
 interface Props {
@@ -96,7 +96,7 @@ export default class CustomProperties extends Component<Props, State> {
 
   nullValidate(): boolean {
     if (this.state.propertyName === "") {
-      alertify.error("Name property is required");
+      notify.error("Name property is required");
       document.getElementById("newPropertyOptionList")?.focus();
       return false;
     }
@@ -105,7 +105,7 @@ export default class CustomProperties extends Component<Props, State> {
       this.state.propertyOptions === "" &&
       this.state.propertyType === "Select"
     ) {
-      alertify.error("Option list property is required");
+      notify.error("Option list property is required");
       document.getElementById("languageListSelected")?.focus();
       return false;
     }
@@ -123,7 +123,7 @@ export default class CustomProperties extends Component<Props, State> {
     for (let i = 0; i < this.currentObject.properties.length; i++) {
       const element = this.currentObject.properties[i];
       if (element.name === this.state.propertyName) {
-        alertify.error("Property name already exist");
+        notify.error("Property name already exist");
         document.getElementById("newPropertyName")?.focus();
         return false;
       }
@@ -165,7 +165,7 @@ export default class CustomProperties extends Component<Props, State> {
       this.currentObject
     );
 
-    alertify.success("Property created successfully");
+    notify.success("Property created successfully");
     this.clearForm();
   }
 
@@ -177,7 +177,7 @@ export default class CustomProperties extends Component<Props, State> {
 
   activeDelete() {
     if (this.state.propertyListSelected === "-1") {
-      alertify.error("Select property is required");
+      notify.error("Select property is required");
       document.getElementById("propertyListSelected")?.focus();
       return false;
     }

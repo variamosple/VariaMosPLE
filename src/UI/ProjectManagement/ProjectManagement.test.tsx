@@ -4,7 +4,7 @@ import ProjectService from "./../../Application/Project/ProjectService"
 import {fireEvent, render, screen} from "@testing-library/react";
 import '@testing-library/jest-dom/extend-expect';
 import React from "react";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 
 
 test('On initial render, the Create button should be enabled ', ()=>{
@@ -69,10 +69,10 @@ describe('Testing the Product line name input', ()=>{
 })
 
 describe('Testing the methods', ()=>{
-   test('btnCreateProject_onClick should use alertify and return false when project name = ""', ()=>{
+   test('btnCreateProject_onClick should use notify and return false when project name = ""', ()=>{
 
       //Arrange
-      let alertifyMock = jest.spyOn(alertify, "error");
+      let notifyMock = jest.spyOn(notify, "error");
       let getElementByIdMock = jest.spyOn(document, "getElementById");
 
       let project_service = new ProjectService();
@@ -88,18 +88,18 @@ describe('Testing the methods', ()=>{
 
 
       //Assert
-      expect(alertifyMock).toHaveBeenCalledTimes(1);
-      expect(alertifyMock).toHaveBeenCalledWith('Project name is required');
+      expect(notifyMock).toHaveBeenCalledTimes(1);
+      expect(notifyMock).toHaveBeenCalledWith('Project name is required');
 
       expect(getElementByIdMock).toHaveBeenCalledTimes(1);
       expect(getElementByIdMock).toHaveBeenCalledWith('enterProjectName');
 
       expect(result).toBe(false);
    })
-   test('btnCreateProject_onClick should use alertify and return false when product name = ""', ()=>{
+   test('btnCreateProject_onClick should use notify and return false when product name = ""', ()=>{
 
       //Arrange
-      let alertifyMock = jest.spyOn(alertify, "error");
+      let notifyMock = jest.spyOn(notify, "error");
       let getElementByIdMock = jest.spyOn(document, "getElementById");
 
       let project_service = new ProjectService();
@@ -116,8 +116,8 @@ describe('Testing the methods', ()=>{
 
 
       //Assert
-      expect(alertifyMock).toHaveBeenCalledTimes(1);
-      expect(alertifyMock).toHaveBeenCalledWith('Product line name is required');
+      expect(notifyMock).toHaveBeenCalledTimes(1);
+      expect(notifyMock).toHaveBeenCalledWith('Product line name is required');
 
       expect(getElementByIdMock).toHaveBeenCalledTimes(1);
       expect(getElementByIdMock).toHaveBeenCalledWith('enterProductLineName');
@@ -184,7 +184,7 @@ describe('Testing the methods', ()=>{
    test('btnSaveProject_onClick should return false when project name =""', ()=>{
 
       //Arrange
-      let alertifyMock = jest.spyOn(alertify, "error");
+      let notifyMock = jest.spyOn(notify, "error");
       let getElementByIdMock = jest.spyOn(document, "getElementById");
 
       let project_service = new ProjectService();
@@ -201,12 +201,12 @@ describe('Testing the methods', ()=>{
       //Assert
       expect(getElementByIdMock).toHaveBeenCalledTimes(1);
       expect(getElementByIdMock).toHaveBeenCalledWith('enterMyProjectName');
-      expect(alertifyMock).toHaveBeenCalledTimes(1);
-      expect(alertifyMock).toHaveBeenCalledWith('Project name is required');
+      expect(notifyMock).toHaveBeenCalledTimes(1);
+      expect(notifyMock).toHaveBeenCalledWith('Project name is required');
       expect(result).toBe(false)
 
    })
-   test('btnSaveProject_onClick should use ProjectService, alertify, getElementById', ()=>{
+   test('btnSaveProject_onClick should use ProjectService, notify, getElementById', ()=>{
 
       //Arrange
       let getElementByIdMock = jest.spyOn(document, "getElementById");

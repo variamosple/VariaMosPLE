@@ -5,7 +5,9 @@ import ProjectService from "./ProjectService";
 jest.mock("axios");
 jest.mock("yjs", () => ({}));
 jest.mock("y-websocket", () => ({}));
-jest.mock("alertifyjs", () => ({ success: jest.fn(), error: jest.fn() }));
+jest.mock("../../core/notifications/notifications", () => ({
+  notify: { success: jest.fn(), error: jest.fn() },
+}));
 
 const LANGUAGE = { id: 1, name: "Feature model", semantics: "rules" };
 const feature = (name) => ({

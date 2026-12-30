@@ -23,7 +23,7 @@ import Button from "react-bootstrap/Button";
 import Dropdown from 'react-bootstrap/Dropdown';
 import Modal from "react-bootstrap/Modal";
 // import {Element}   from "../../Domain/ProductLineEngineering/Entities/Element";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 import { BsFillClipboardFill, BsFillPencilFill, BsChatLeftTextFill } from "react-icons/bs";
 import { FaBolt, FaBook, FaCheckCircle, FaExclamationTriangle } from "react-icons/fa";
 import { FaRegFolderOpen } from "react-icons/fa6";
@@ -2325,7 +2325,7 @@ export default class MxGEditor extends Component<Props, State> {
       }
       this.setState({ showConstraintModal: true })
     } else {
-      alertify.error("You have not opened a model")
+      notify.error("You have not opened a model")
     }
   }
 

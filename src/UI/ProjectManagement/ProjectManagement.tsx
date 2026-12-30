@@ -1,7 +1,7 @@
 import React, { Component } from "react";
 import ProjectService from "../../Application/Project/ProjectService";
 import { Project } from "../../Domain/ProductLineEngineering/Entities/Project";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 import LanguageManagement from "./LanguageManagement";
 import { Config } from "../../Config";
 
@@ -159,13 +159,13 @@ class ProjectManagement extends Component<Props, State> {
 
   btnCreateProject_onClick(event: any) {
     if (this.state.projectName === "") {
-      alertify.error("Project name is required");
+      notify.error("Project name is required");
       document.getElementById("enterProjectName")?.focus();
       return false;
     }
 
     if (this.state.productLineName === "") {
-      alertify.error("Product line name is required");
+      notify.error("Product line name is required");
       document.getElementById("enterProductLineName")?.focus();
       return false;
     }
@@ -189,7 +189,7 @@ class ProjectManagement extends Component<Props, State> {
 
   btnSaveProject_onClick(event: any) {
     if (this.state.projectName === "") {
-      alertify.error("Project name is required");
+      notify.error("Project name is required");
       document.getElementById("enterMyProjectName")?.focus();
       return false;
     }

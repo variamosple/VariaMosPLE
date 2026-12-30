@@ -1,11 +1,13 @@
 //@ts-nocheck
 import axios from "axios";
-import * as alertify from "alertifyjs";
+import { notify } from "../../../core/notifications/notifications";
 import { incompleteAnswerMessage, runQuery, runQueryFromModel, runQueryWithStatus } from "./QueryUseCases";
 import { Query } from "../Entities/Query";
 
 jest.mock("axios");
-jest.mock("alertifyjs", () => ({ success: jest.fn(), error: jest.fn() }));
+jest.mock("../../../core/notifications/notifications", () => ({
+  notify: { success: jest.fn(), error: jest.fn() },
+}));
 
 const FEATURE_MODEL = { id: "model-1", type: "Feature model with attributes", languageId: "332" };
 const OTHER_MODEL = { id: "model-2", type: "KAOS", languageId: "400" };
@@ -38,7 +40,7 @@ describe("runQuery", () => {
 
     expect(result).toBeNull();
     expect(axios.post).not.toHaveBeenCalled();
-    expect(alertify.error).toHaveBeenCalledWith("Select a model in the project tree first.");
+    expect(notify.error).toHaveBeenCalledWith("Select a model in the project tree first.");
   });
 
   test("finds the language of the selected model before any click in the tree", async () => {
@@ -70,7 +72,7 @@ describe("runQuery", () => {
 
     expect(result).toBeNull();
     expect(axios.post).not.toHaveBeenCalled();
-    expect(alertify.error).toHaveBeenCalledTimes(1);
+    expect(notify.error).toHaveBeenCalledTimes(1);
   });
 
   test("shows the message the translator gives for a mistake in the model", async () => {
@@ -80,7 +82,7 @@ describe("runQuery", () => {
     const result = await runQuery(projectService({ selected: "model-1" }), "/query", getCode());
 
     expect(result).toBeNull();
-    expect(alertify.error).toHaveBeenCalledWith(message);
+    expect(notify.error).toHaveBeenCalledWith(message);
   });
 
   test("keeps the general message when the translator gives none", async () => {
@@ -88,7 +90,7 @@ describe("runQuery", () => {
 
     await runQuery(projectService({ selected: "model-1" }), "/query", getCode());
 
-    expect(alertify.error).toHaveBeenCalledWith("something went wrong ...");
+    expect(notify.error).toHaveBeenCalledWith("something went wrong ...");
   });
 });
 
@@ -130,7 +132,7 @@ describe("an error of the solver sent with an HTTP 200", () => {
     axios.post.mockResolvedValue({ data: { data: { error: "SWI Missing Variables" } } });
 
     expect(await send()).toBeNull();
-    expect(alertify.error).toHaveBeenCalledWith("SWI Missing Variables");
-    expect(alertify.success).not.toHaveBeenCalledWith("request successful ...");
+    expect(notify.error).toHaveBeenCalledWith("SWI Missing Variables");
+    expect(notify.success).not.toHaveBeenCalledWith("request successful ...");
   });
 });

@@ -9,7 +9,7 @@ import { Model } from "../../Domain/ProductLineEngineering/Entities/Model";
 import { Property } from "../../Domain/ProductLineEngineering/Entities/Property";
 import CustomProperties from "./CustomProperties";
 import "./PropertiesMenu.css";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 import ImageInput from "../ImageInput/ImageInput";
 import SuggestionInput from "../SuggestionInput/SuggestionInput";
 import Modal from "react-bootstrap/Modal";
@@ -256,7 +256,7 @@ export default class MxProperties extends Component<Props, State> {
 
   nullValidate(): boolean {
     if (this.state.propertyName === "") {
-      alertify.error("Name is required");
+      notify.error("Name is required");
       document.getElementById("newPropertyOptionList")?.focus();
       return false;
     }
@@ -266,7 +266,7 @@ export default class MxProperties extends Component<Props, State> {
   validatePropertyExist(func?: string): boolean {
     let reservedWords = ["id", "name", "label", "type", "selected"];
     if (reservedWords.includes(this.state.propertyName.toLowerCase())) {
-      alertify.error("Please don't use reserved properties: " + reservedWords.join(", "));
+      notify.error("Please don't use reserved properties: " + reservedWords.join(", "));
       document.getElementById("newPropertyName")?.focus();
       return false;
     }
@@ -281,7 +281,7 @@ export default class MxProperties extends Component<Props, State> {
       const element = this.currentObject.properties[i];
       if (element.name === this.state.propertyName) {
         if (element.id != this.state.propertyId) {
-          alertify.error("Property name already exist");
+          notify.error("Property name already exist");
           document.getElementById("newPropertyName")?.focus();
           return false;
         }
@@ -348,7 +348,7 @@ export default class MxProperties extends Component<Props, State> {
           this.currentObject
         );
 
-        alertify.success("Property deleted successfully");
+        notify.success("Property deleted successfully");
         this.clearForm();
         this.setState({ showAddPropertyModal: false })
       }
@@ -387,7 +387,7 @@ export default class MxProperties extends Component<Props, State> {
         this.currentObject
       );
 
-      alertify.success("Property created successfully");
+      notify.success("Property created successfully");
       this.clearForm();
       this.setState({ showAddPropertyModal: false })
     }
@@ -417,7 +417,7 @@ export default class MxProperties extends Component<Props, State> {
         this.currentObject
       );
 
-      alertify.success("Property changed successfully");
+      notify.success("Property changed successfully");
       this.clearForm();
       this.setState({ showAddPropertyModal: false })
     }
@@ -448,7 +448,7 @@ export default class MxProperties extends Component<Props, State> {
           this.currentObject
         );
 
-        alertify.success("Property updated successfully");
+        notify.success("Property updated successfully");
         this.clearForm();
         return;
       }
@@ -467,7 +467,7 @@ export default class MxProperties extends Component<Props, State> {
       this.currentObject
     );
 
-    alertify.success("Property deleted successfully");
+    notify.success("Property deleted successfully");
     this.clearForm();
   }
 
