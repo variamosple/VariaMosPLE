@@ -1,7 +1,7 @@
 import React, { Component } from "react";
 import ProjectService from "../../Application/Project/ProjectService";
 import { Language } from "../../Domain/ProductLineEngineering/Entities/Language";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 import { ExternalFuntion } from "../../Domain/ProductLineEngineering/Entities/ExternalFuntion";
 import Modal from "react-bootstrap/Modal";
 import Button from "react-bootstrap/Button";
@@ -1025,7 +1025,7 @@ class TreeMenu extends Component<Props, State> {
   modelInformationEditorModal_onAccept = (e) => {
     let me = this;
     if (this.state.model.name === "") {
-      alertify.error("The name is required");
+      notify.error("The name is required");
       return;
     }
 
@@ -1122,7 +1122,7 @@ class TreeMenu extends Component<Props, State> {
 
   addNewFolder(event: any) {
     if (this.state.modalInputValue === "") {
-      alertify.error("The name is required");
+      notify.error("The name is required");
       document.getElementById("modalInputValue")?.focus();
       return false;
     }

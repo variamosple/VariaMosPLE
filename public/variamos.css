@@ -74,12 +74,28 @@ label {
   color: gray;
 }
 
-.ajs-error,
-.ajs-message,
-.ajs-warning {
-  color: var(--primary-color-text) !important;
-  border-bottom: 1px !important;
-  box-shadow: 2px 2px 6px var(--primary-color-constrast);
+.ple-toast.ple-toast-info {
+  background: #cff4fc;
+  color: #055160;
+  border-color: #9eeaf9;
+}
+
+.ple-toast.ple-toast-error {
+  background: #f8d7da;
+  color: #58151c;
+  border-color: #f1aeb5;
+}
+
+.ple-toast.ple-toast-success {
+  background: #d1e7dd;
+  color: #0a3622;
+  border-color: #a3cfbb;
+}
+
+.ple-toast.ple-toast-warning {
+  background: #fff3cd;
+  color: #664d03;
+  border-color: #ffe69c;
 }
 
 /* ---------------------------- */

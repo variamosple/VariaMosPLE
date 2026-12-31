@@ -4,7 +4,7 @@ import Button from "react-bootstrap/Button";
 import Accordion from "react-bootstrap/Accordion";
 import ProjectService from "../../Application/Project/ProjectService";
 import { Semantics } from "../../core/components/LanguageManager/index.types";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 
 enum QueryType {
   SAT = "sat",
@@ -121,7 +121,7 @@ export default function QueryBuilder({
 
   const handleAddNewIterationOk = () => {
     if (selectedOptions.length === 0) {
-      alertify.error("Please select at least one option");
+      notify.error("Please select at least one option");
       return;
     } else {
       setAddingNewIteration(false);

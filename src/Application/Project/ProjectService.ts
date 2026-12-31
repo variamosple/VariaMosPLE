@@ -1,5 +1,5 @@
 import { SessionUser } from "@variamosple/variamos-components";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 import { Buffer } from "buffer";
 import { Utils } from "../../Addons/Library/Utils/Utils";
 import { Config, TRANSLATOR_QUERY_URL } from "../../Config";
@@ -272,20 +272,19 @@ export default class ProjectService {
         showonscreen: function () {
           // alert(JSON.stringify(response.data.content));
           if ("error" in response.data) {
-            alertify.error(response.data.error);
+            notify.error(response.data.error);
           } else {
             if (String(response.data.content).includes("(model")) {
-              // alertify.alert("Model semantics", `${String(response.data.content)}`)
               alert(`${String(response.data.content)}`);
             } else {
-              alertify.success(String(response.data.content));
+              notify.success(String(response.data.content));
             }
             // document.getElementById(me.treeIdItemSelected).click();
           }
         },
         updateproject: function () {
           if ("error" in response.data) {
-            alertify.error(response.data.error);
+            notify.error(response.data.error);
           } else {
             me.updateProject(response.data.content, me.treeIdItemSelected);
             // document.getElementById(me.treeIdItemSelected).click();
@@ -305,7 +304,7 @@ export default class ProjectService {
         }
       }
     };
-    alertify.success("request sent ...");
+    notify.success("request sent ...");
     me.languageUseCases.callExternalFuntion(callback, externalFunction);
   }
 
@@ -1152,7 +1151,7 @@ export default class ProjectService {
       this._sending = undefined;
       const reason = failureReason(error);
       this._saveFailure = { generation, reason };
-      alertify.error(failureMessage(reason, true));
+      notify.error(failureMessage(reason, true));
       request.errorCallbacks.forEach((callback) => callback(error));
       this.sendWaiting();
     };
@@ -2170,7 +2169,7 @@ export default class ProjectService {
     const name = appModel.name;
     const project = projectToCheck(this._project, appModel);
     if (!project) {
-      alertify.error(`The consistency of "${name}" could not be checked: its domain model was not found.`, 0);
+      notify.error(`The consistency of "${name}" could not be checked: its domain model was not found.`, 0);
       return;
     }
     const content = checkedContent(this._project, appModel);
@@ -2186,21 +2185,21 @@ export default class ProjectService {
       return;
     }
     if (typeof result !== "boolean") {
-      alertify.error(`The consistency of "${name}" could not be checked.`, 0);
+      notify.error(`The consistency of "${name}" could not be checked.`, 0);
       return;
     }
     if (checkedContent(this._project, current) !== content) {
-      alertify.error(`"${name}" or its domain model changed during the check. Run it again.`, 0);
+      notify.error(`"${name}" or its domain model changed during the check. Run it again.`, 0);
       return;
     }
     if (result) {
       this.clearVerdict(current);
-      alertify.success(`${name} is consistent with the domain model.`, 0);
+      notify.success(`${name} is consistent with the domain model.`, 0);
     } else {
       current.inconsistent = true;
       current.consistencyError = `${name} is not consistent with the domain model.`;
       this.checkedContents.set(current.id, content);
-      alertify.error(current.consistencyError, 0);
+      notify.error(current.consistencyError, 0);
     }
     this.raiseEventUpdateProject(this._project, modelToShow);
   }
@@ -2336,7 +2335,7 @@ export default class ProjectService {
       query_object,
     );
     if (!Array.isArray(result)) {
-      alertify.error("The core features could not be computed.", 0);
+      notify.error("The core features could not be computed.", 0);
       return;
     }
     for (const [variable, canBeAbsent] of result) {

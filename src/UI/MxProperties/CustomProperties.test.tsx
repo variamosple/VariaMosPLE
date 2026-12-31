@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/extend-expect';
 import React from "react";
 import ProjectService from "../../Application/Project/ProjectService";
 import CustomProperties from "./CustomProperties";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 
 
 describe('Testing the CustomProperties Component', ()=>{
@@ -172,7 +172,7 @@ describe('Testing the CustomProperties Component', ()=>{
 
     //Arrange
     let getElementByIdMock = jest.spyOn(document, "getElementById").mockImplementation(() => {});
-    let errorMock = jest.spyOn(alertify, "error").mockImplementation(() => {});
+    let errorMock = jest.spyOn(notify, "error").mockImplementation(() => {});
     let project_service = new ProjectService();
     let customProperties = new CustomProperties({projectService: project_service, currentObject: {}});
     customProperties.props.projectService = project_service
@@ -194,7 +194,7 @@ describe('Testing the CustomProperties Component', ()=>{
 
     //Arrange
     let getElementByIdMock = jest.spyOn(document, "getElementById").mockImplementation(() => {});
-    let errorMock = jest.spyOn(alertify, "error").mockImplementation(() => {});
+    let errorMock = jest.spyOn(notify, "error").mockImplementation(() => {});
     let project_service = new ProjectService();
     let customProperties = new CustomProperties({projectService: project_service, currentObject: {}});
     customProperties.props.projectService = project_service
@@ -221,7 +221,7 @@ describe('Testing the CustomProperties Component', ()=>{
 
     //Arrange
     let getElementByIdMock = jest.spyOn(document, "getElementById").mockImplementation(() => {});
-    let errorMock = jest.spyOn(alertify, "error").mockImplementation(() => {});
+    let errorMock = jest.spyOn(notify, "error").mockImplementation(() => {});
     let project_service = new ProjectService();
     let customProperties = new CustomProperties({projectService: project_service, currentObject: {}});
     customProperties.props.projectService = project_service
@@ -261,7 +261,7 @@ describe('Testing the CustomProperties Component', ()=>{
   // test('validatePropertyExist should return false', ()=>{
   //   //Arrange
   //   let getElementByIdMock = jest.spyOn(document, "getElementById").mockImplementation(() => {});
-  //   let errorMock = jest.spyOn(alertify, "error").mockImplementation(() => {});
+  //   let errorMock = jest.spyOn(notify, "error").mockImplementation(() => {});
   //   let project_service = new ProjectService();
   //   let customProperties = new CustomProperties({projectService: project_service});
   //   customProperties.props.projectService = project_service
@@ -287,7 +287,7 @@ describe('Testing the CustomProperties Component', ()=>{
   // test('validatePropertyExist should return true', ()=>{
   //   //Arrange
   //   let getElementByIdMock = jest.spyOn(document, "getElementById").mockImplementation(() => {});
-  //   let errorMock = jest.spyOn(alertify, "error").mockImplementation(() => {});
+  //   let errorMock = jest.spyOn(notify, "error").mockImplementation(() => {});
   //   let project_service = new ProjectService();
   //   let customProperties = new CustomProperties({projectService: project_service});
   //   customProperties.props.projectService = project_service
@@ -331,13 +331,13 @@ describe('Testing the CustomProperties Component', ()=>{
     expect(validatePropertyExistMock).toHaveBeenCalled();
 
   })
-  // test('createProperty should call ProjectService & alertify methods', ()=>{
+  // test('createProperty should call ProjectService & notify methods', ()=>{
   //   //Arrange
   //
   //   jest.spyOn(CustomProperties.prototype, "nullValidate").mockImplementation(() => true);
   //   jest.spyOn(CustomProperties.prototype, "validatePropertyExist").mockImplementation(() => true);
   //   let clearFormMock = jest.spyOn(CustomProperties.prototype, "clearForm").mockImplementation(() => true);
-  //   let successMock = jest.spyOn(alertify, "success").mockImplementation(() => {});
+  //   let successMock = jest.spyOn(notify, "success").mockImplementation(() => {});
   //   let saveProjectMock = jest.spyOn(ProjectService.prototype, "saveProject");
   //   let raiseEventUpdatedElementMock = jest.spyOn(ProjectService.prototype, "raiseEventUpdatedElement");
   //   let project_service = new ProjectService();
@@ -368,7 +368,7 @@ describe('Testing the CustomProperties Component', ()=>{
   test('activeDelete should return false', ()=>{
 
     //Arrange
-    let errorMock = jest.spyOn(alertify, "error").mockImplementation(() => {});
+    let errorMock = jest.spyOn(notify, "error").mockImplementation(() => {});
     let getElementByIdMock = jest.spyOn(document, "getElementById").mockImplementation(() => {});
     let project_service = new ProjectService();
     let customProperties = new CustomProperties({projectService: project_service});

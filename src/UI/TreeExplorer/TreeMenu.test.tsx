@@ -3,7 +3,7 @@ import {render, screen} from "@testing-library/react";
 import '@testing-library/jest-dom/extend-expect';
 import TreeMenu from "./TreeMenu";
 import ProjectService from "../../Application/Project/ProjectService";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 import {ExternalFuntion} from "../../Domain/ProductLineEngineering/Entities/ExternalFuntion";
 
 // What the project service returns when it creates something
@@ -235,11 +235,11 @@ describe('Testing the Tree menu', ()=>{
         expect(callExternalFuntionMock).toHaveBeenCalledTimes(1);
         expect(callExternalFuntionMock).toHaveBeenCalledWith(externalFuntion, null, null, null);
     });
-    test('the method addNewFolder should use alertify and return false', ()=>{
+    test('the method addNewFolder should use notify and return false', ()=>{
 
         //Arrange
         let getElementByIdMock = jest.spyOn(document, 'getElementById');
-        let alertifyMock = jest.spyOn(alertify, "error");
+        let notifyMock = jest.spyOn(notify, "error");
         let state = {
             modalInputValue: ''
         }
@@ -257,8 +257,8 @@ describe('Testing the Tree menu', ()=>{
         expect(getElementByIdMock).toHaveBeenCalledTimes(1);
         expect(getElementByIdMock).toHaveBeenCalledWith('modalInputValue');
 
-        expect(alertifyMock).toHaveBeenCalledTimes(1);
-        expect(alertifyMock).toHaveBeenCalledWith('The name is required');
+        expect(notifyMock).toHaveBeenCalledTimes(1);
+        expect(notifyMock).toHaveBeenCalledWith('The name is required');
 
         expect(result).toBe(false)
     });

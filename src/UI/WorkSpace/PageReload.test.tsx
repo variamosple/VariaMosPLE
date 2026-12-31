@@ -48,7 +48,6 @@ beforeAll(() => {
     "react-icons/ri",
     "react-icons/ti",
     "react-bootstrap-icons",
-    "alertifyjs",
     "prismjs",
     "reactstrap",
     "@monaco-editor/react",

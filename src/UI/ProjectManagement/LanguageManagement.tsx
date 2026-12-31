@@ -1,6 +1,6 @@
 import React, { Component } from "react";
 import ProjectService from "../../Application/Project/ProjectService";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 import { Language } from "../../Domain/ProductLineEngineering/Entities/Language";
 import "./LanguageManagement.css";
 
@@ -84,7 +84,7 @@ class LanguageManagement extends Component<Props, State> {
       return true;
 
     if (this.props.projectService.languageExist(this.state.formLanguage.name)) {
-      alertify.error("Language name already exist");
+      notify.error("Language name already exist");
       document.getElementById("newLanguageName")?.focus();
       return false;
     }
@@ -94,19 +94,19 @@ class LanguageManagement extends Component<Props, State> {
 
   validateParamsNull(): boolean {
     if (this.state.formLanguage.name === "") {
-      alertify.error("Language name is required");
+      notify.error("Language name is required");
       document.getElementById("newLanguageName")?.focus();
       return false;
     }
 
     if (this.state.formLanguage.abstractSyntax === "") {
-      alertify.error("Abstract syntax is required");
+      notify.error("Abstract syntax is required");
       document.getElementById("newLanguageAbSy")?.focus();
       return false;
     }
 
     if (this.state.formLanguage.concreteSyntax === "") {
-      alertify.error("Concrete syntax is required");
+      notify.error("Concrete syntax is required");
       document.getElementById("newLanguageCoSy")?.focus();
       return false;
     }
@@ -127,10 +127,10 @@ class LanguageManagement extends Component<Props, State> {
       let me = this;
       let callback = function (data: any) {
         if (data.messageError) {
-          alertify.error(data.messageError);
+          notify.error(data.messageError);
         } else {
           me.refreshLanguages();
-          alertify.success(data);
+          notify.success(data);
           me.clearForm();
         }
         document.getElementById("btnCreateLanguage").classList.remove("hidden");
@@ -157,10 +157,10 @@ class LanguageManagement extends Component<Props, State> {
       let me = this;
       let callback = function (data: any) {
         if (data.messageError) {
-          alertify.error(data.messageError);
+          notify.error(data.messageError);
         } else {
           me.refreshLanguages();
-          alertify.success(data);
+          notify.success(data);
           me.clearForm();
         }
         document.getElementById("btnUpdateLanguage").classList.remove("hidden");
@@ -177,7 +177,7 @@ class LanguageManagement extends Component<Props, State> {
 
   activeUpdate() {
     if (this.state.languageListSelected === "-1") {
-      alertify.error("Select language is required");
+      notify.error("Select language is required");
       document.getElementById("languageListSelected")?.focus();
       return false;
     }
@@ -223,7 +223,7 @@ class LanguageManagement extends Component<Props, State> {
 
   activeDelete() {
     if (this.state.languageListSelected === "-1") {
-      alertify.error("Select language is required");
+      notify.error("Select language is required");
       document.getElementById("languageListSelected")?.focus();
       return false;
     }
@@ -241,9 +241,9 @@ class LanguageManagement extends Component<Props, State> {
     let me = this;
     let callback = function (data: any) {
       if (data.messageError) {
-        alertify.error(data.messageError);
+        notify.error(data.messageError);
       } else {
-        alertify.success(data);
+        notify.success(data);
         me.refreshLanguages();
         me.clearForm();
       }

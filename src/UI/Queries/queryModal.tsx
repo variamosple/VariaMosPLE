@@ -12,7 +12,7 @@ import "prism-themes/themes/prism-vsc-dark-plus.css";
 import { highlight, languages } from "prismjs";
 import "prismjs/components/prism-lisp";
 import Editor from "react-simple-code-editor";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 
 //Import the code to run the query
 import { TabContainer, TabContent, TabPane } from "react-bootstrap";
@@ -140,7 +140,7 @@ export default function QueryModal({
       const notice =
         answer.complete ? null : incompleteAnswerMessage(query_object, result);
       if (notice) {
-        alertify.warning(notice);
+        notify.warning(notice);
       }
       populateResultsTab(result, notice);
       setResultsReady(true);

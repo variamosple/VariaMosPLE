@@ -8,7 +8,7 @@ import { Element } from "../../Domain/ProductLineEngineering/Entities/Element";
 import { Property } from "../../Domain/ProductLineEngineering/Entities/Property";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { mxStencil } from "mxgraph";
-import * as alertify from "alertifyjs";
+import { notify } from "../../core/notifications/notifications";
 import { stringify } from "querystring";
 import { join } from "path";
 import MxgraphUtils from "../../Infraestructure/Mxgraph/MxgraphUtils";
@@ -226,11 +226,11 @@ export default class MxPalette extends Component<Props, State> {
         );
 
         if (data.data.message !== ""){
-          alertify.error("Validate: " + data.data.message);
+          notify.error("Validate: " + data.data.message);
         }
       }
       else {
-        alertify.error("Validate: " + data.data.message);
+        notify.error("Validate: " + data.data.message);
         me.currentModel = Object.assign(
           me.currentModel,
           JSON.parse(previuosModel)
