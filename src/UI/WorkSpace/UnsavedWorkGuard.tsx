@@ -10,22 +10,41 @@ const CHECK_INTERVAL_MS = 2000;
 /**
  * Tells the session about work that is not saved: the browser then asks before
  * the page is closed, and a session that ends keeps the editor and says so.
- * Keeps the copy of the tab up to date meanwhile. Renders nothing.
+ * Keeps the copy of the tab up to date and coordinates automatic saving.
+ * Renders nothing.
  */
 const UnsavedWorkGuard: FC<{ projectService: ProjectService }> = ({ projectService }) => {
-  const { checkSession } = useSession();
+  const { checkSession, isSessionClosed, isReadOnly } = useSession();
   const state = useSaveState(projectService);
   useUnsavedInput(Boolean(state?.holdsUnsaved));
 
   useEffect(() => {
-    const keep = () => projectService.keepWorkOnLeave();
+    projectService.setSessionUnavailable(Boolean(isSessionClosed || isReadOnly));
+  }, [projectService, isSessionClosed, isReadOnly]);
+
+  useEffect(() => {
+    projectService.setAutosaveEnabled(true);
+    const onPageHide = () => {
+      projectService.keepWorkOnLeave();
+      projectService.autosaveOnBackground();
+    };
+    const onVisibilityChange = () => {
+      projectService.keepWorkOnLeave();
+      if (document.visibilityState === "hidden") {
+        projectService.autosaveOnBackground();
+      }
+    };
+    const onOnline = () => projectService.retryAutosaveWhenOnline();
     const timer = window.setInterval(() => projectService.refreshSaveState(), CHECK_INTERVAL_MS);
-    window.addEventListener("pagehide", keep);
-    document.addEventListener("visibilitychange", keep);
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("online", onOnline);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener("pagehide", keep);
-      document.removeEventListener("visibilitychange", keep);
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("online", onOnline);
+      projectService.setAutosaveEnabled(false);
     };
   }, [projectService]);
 

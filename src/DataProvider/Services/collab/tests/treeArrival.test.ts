@@ -21,7 +21,7 @@ jest.mock('y-websocket', () => ({
 
 import * as Y from 'yjs';
 import {
-  getProjectState, isAloneInProject, removeProjectDoc, setupProjectSync, waitForProjectSync
+  getProjectState, isAloneInProject, isAloneInSyncedProject, removeProjectDoc, setupProjectSync, waitForProjectSync
 } from '../collaborationService';
 import tree from '../treeCollaborationService';
 
@@ -50,6 +50,19 @@ describe('arrival in a collaborative project', () => {
     expect(isAloneInProject('p1')).toBe(true);
     provider.states.set(2, { present: true });
     expect(isAloneInProject('p1')).toBe(false);
+  });
+
+  it('requires a connected and synced room before reporting alone for autosave', () => {
+    expect(isAloneInSyncedProject('p1')).toBe(false);
+    provider.synced = true;
+    expect(isAloneInSyncedProject('p1')).toBe(true);
+    provider.wsconnected = false;
+    expect(isAloneInSyncedProject('p1')).toBe(false);
+    provider.wsconnected = true;
+    provider.states.set(2, { present: true });
+    expect(isAloneInSyncedProject('p1')).toBe(false);
+    provider.states.delete(2);
+    expect(isAloneInSyncedProject('p1')).toBe(true);
   });
 
   it('waits for the room, and gives up after the delay', async () => {

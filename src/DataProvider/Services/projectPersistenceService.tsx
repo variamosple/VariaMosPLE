@@ -66,23 +66,38 @@ export default class ProjectPersistenceService {
     user: string,
     projectInformation: ProjectInformation,
     successCallback: any,
-    errorCallback: any
+    errorCallback: any,
+    expectedDate?: string | null
   ): void {
-    PROJECTS_CLIENT.post("/saveProject", projectInformation)
+    const trimmedExpected =
+      typeof expectedDate === "string" ? expectedDate.trim() : "";
+    const payload =
+      projectInformation.id && trimmedExpected.length > 0
+        ? { ...projectInformation, expected_date: trimmedExpected }
+        : projectInformation;
+    PROJECTS_CLIENT.post("/saveProject", payload)
       .then((res) => {
         let responseAPISuccess: ResponseAPISuccess = new ResponseAPISuccess();
         responseAPISuccess = Object.assign(responseAPISuccess, res.data);
         if (responseAPISuccess.message?.includes("Error")) {
           throw new Error(JSON.stringify(res.data));
         }
-        return responseAPISuccess.data["id"];
+        const data = responseAPISuccess.data as any;
+        const serverDate =
+          typeof data?.["date"] === "string" && data["date"].trim().length > 0
+            ? data["date"].trim()
+            : undefined;
+        return { id: data?.["id"], date: serverDate };
       })
       // Two handlers, not a catch: an error of the caller is not a failed save
       .then(
-        (id) => {
+        ({ id, date }) => {
           if (successCallback) {
             projectInformation.id = id;
-            successCallback(projectInformation);
+            if (date !== undefined) {
+              projectInformation.date = date;
+            }
+            successCallback(projectInformation, date);
           }
         },
         (error) => {

@@ -19,9 +19,20 @@ export default class ProjectPersistenceUseCases {
     this.projectPersistenceService.getTemplateProjectsByUser(user, successCallback, errorCallback);
   }
 
-  saveProject(user: string, projectInformation: ProjectInformation, successCallback: any, errorCallback: any): void {
-    let me = this;
-    this.projectPersistenceService.saveProject(user, projectInformation, successCallback, errorCallback);
+  saveProject(
+    user: string,
+    projectInformation: ProjectInformation,
+    successCallback: any,
+    errorCallback: any,
+    expectedDate?: string | null
+  ): void {
+    this.projectPersistenceService.saveProject(
+      user,
+      projectInformation,
+      successCallback,
+      errorCallback,
+      expectedDate
+    );
   }
 
   deleteProject(user: string, projectInformation: ProjectInformation, successCallback: any, errorCallback: any): void {

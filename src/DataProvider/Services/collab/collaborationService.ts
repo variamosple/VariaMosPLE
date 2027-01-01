@@ -171,6 +171,19 @@ export const isAloneInProject = (projectId: string): boolean => {
   return (provider?.awareness?.getStates().size || 0) <= 1;
 };
 
+/**
+ * True only when the collaboration room is connected and synced and no other
+ * participant is present. Returns false while connecting or disconnected so
+ * automatic saving stays paused until room presence is known.
+ */
+export const isAloneInSyncedProject = (projectId: string): boolean => {
+  const provider = projectCollaborationData.get(projectId)?.provider;
+  if (!provider || !provider.wsconnected || !provider.synced) {
+    return false;
+  }
+  return (provider.awareness?.getStates().size || 0) <= 1;
+};
+
 export const removeProjectDoc = (projectId: string) => {
   if (currentActiveProjectId === projectId) {
     disconnectCurrentProject();

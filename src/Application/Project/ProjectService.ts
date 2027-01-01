@@ -6,6 +6,7 @@ import { Config, TRANSLATOR_QUERY_URL } from "../../Config";
 import {
   getProjectProvider,
   handleCollaborativeProject,
+  isAloneInSyncedProject,
   observeModelState,
   updateModelState
 } from "../../DataProvider/Services/collab/collaborationService";
@@ -27,12 +28,17 @@ import { Query } from "../../Domain/ProductLineEngineering/Entities/Query";
 import { Relationship } from "../../Domain/ProductLineEngineering/Entities/Relationship";
 import LanguageUseCases from "../../Domain/ProductLineEngineering/UseCases/LanguageUseCases";
 import ProjectPersistenceUseCases from "../../Domain/ProductLineEngineering/UseCases/ProjectPersistenceUseCases";
+import { AutosaveScheduler } from "./AutosaveScheduler";
 import { applicationModels, checkedContent, projectToCheck, sourceModelOf } from "./ConsistencyCheck";
 import {
+  AUTO_SAVED,
   CONFIRM_REPLACE,
+  CONFLICT_REASON,
+  extractConflict,
   failureMessage,
   failureReason,
   NEVER_SAVED,
+  normalizeServerDate,
   NOT_DOWNLOADED,
   SAVED,
   SaveState,
@@ -81,6 +87,7 @@ interface SaveRequest {
   generation: number;
   successCallbacks: any[];
   errorCallbacks: any[];
+  isAutosave?: boolean;
 }
 
 
@@ -112,7 +119,7 @@ export default class ProjectService {
   private _isProjectLoaded: boolean = false;
   private _isAccountChanged: boolean = false;
   // What the server holds of the open project, at the last open or save
-  private _serverState?: { projectId: string; content: string };
+  private _serverState?: { projectId: string; content: string; serverDate: string | null };
   // Set while the copy of the tab waits to be brought back: nothing may
   // overwrite it until another project is opened
   private _isTabCopyHeld: boolean = false;
@@ -124,6 +131,15 @@ export default class ProjectService {
   private _sending?: { generation: number; isNew: boolean };
   private _waitingSaves: SaveRequest[] = [];
   private _saveFailure?: { generation: number; reason: string };
+  private _saveConflict?: { generation: number; projectId: string; currentDate: string | null };
+  private _conflictToastId?: number;
+  private _lastSaveWasAuto: boolean = false;
+  private _isSessionUnavailable: boolean = false;
+  private _autosaveEnabled: boolean = false;
+  private _autosaveSuspendedByAuth: boolean = false;
+  private _autosaveSuspendedByErrorGeneration?: number;
+  private _failedAutosaveContent?: { generation: number; content: string };
+  private _autosave: AutosaveScheduler = new AutosaveScheduler(() => this.triggerAutosave());
   private _saveStateListeners = new Set<(state: SaveState | null) => void>();
   private _lastSaveState: string = "null";
   private _isChangeNoted: boolean = false;
@@ -195,7 +211,61 @@ export default class ProjectService {
    * of the other one.
    */
   public setAccountChanged(value: boolean): void {
+    const changed = this._isAccountChanged !== value;
     this._isAccountChanged = value;
+    if (value) {
+      this._autosave.clear();
+    } else if (changed) {
+      this.refreshSaveState();
+    }
+  }
+
+  /**
+   * Set while the session is closed or read-only according to the session
+   * provider. Pauses automatic saves until the session is open again.
+   */
+  public setSessionUnavailable(value: boolean): void {
+    const wasUnavailable = this._isSessionUnavailable;
+    this._isSessionUnavailable = value;
+    if (value) {
+      this._autosave.clear();
+      return;
+    }
+    if (wasUnavailable) {
+      this._autosaveSuspendedByAuth = false;
+      if (this._saveFailure?.generation === this._generation) {
+        this._saveFailure = undefined;
+      }
+      this._failedAutosaveContent = undefined;
+      this.refreshSaveState();
+    }
+  }
+
+  /** Enables or disables automatic saving timers for the active workspace. */
+  public setAutosaveEnabled(enabled: boolean): void {
+    this._autosaveEnabled = enabled;
+    if (!enabled) {
+      this._autosave.clear();
+    } else {
+      this.refreshSaveState();
+    }
+  }
+
+  private dismissConflictToast(): void {
+    if (this._conflictToastId !== undefined) {
+      notify.dismiss(this._conflictToastId);
+      this._conflictToastId = undefined;
+    }
+  }
+
+  private resetAutosaveForNewProject(): void {
+    this._autosave.clear();
+    this._saveConflict = undefined;
+    this.dismissConflictToast();
+    this._saveFailure = undefined;
+    this._lastSaveWasAuto = false;
+    this._autosaveSuspendedByErrorGeneration = undefined;
+    this._failedAutosaveContent = undefined;
   }
 
   /** Says why, and returns true, when nothing may be saved on the server. */
@@ -859,6 +929,7 @@ export default class ProjectService {
     this.createLPS(project, productLineName, type, domain);
     this._generation++;
     this._serverState = undefined;
+    this.resetAutosaveForNewProject();
     this._baseline = JSON.stringify(project);
     this.setProjectLoaded(true);
     return project;
@@ -893,6 +964,7 @@ export default class ProjectService {
       this._projectInformation = new ProjectInformation(null, null, this._project.name, null, false, null, null, null, new Date(), false);
       this._serverState = undefined;
       this._generation++;
+      this.resetAutosaveForNewProject();
       this._baseline = JSON.stringify(this._project);
       this.setProjectLoaded(true);
     }
@@ -941,7 +1013,11 @@ export default class ProjectService {
     // A template is opened as a new project: it has no origin
     this._serverState = template || !projectInformation.id
       ? undefined
-      : { projectId: projectInformation.id, content: JSON.stringify(saved) };
+      : {
+          projectId: projectInformation.id,
+          content: JSON.stringify(saved),
+          serverDate: normalizeServerDate(projectInformation.date),
+        };
     if (restored) {
       restored.id = projectInformation.id;
       projectInformation.project = restored;
@@ -949,6 +1025,7 @@ export default class ProjectService {
 
     this._project = projectInformation.project;
     this._generation++;
+    this.resetAutosaveForNewProject();
     this._baseline = this._serverState ? undefined : JSON.stringify(this._project);
     this.checkedContents.clear();
     this._projectInformation = projectInformation;
@@ -976,6 +1053,7 @@ export default class ProjectService {
     this._projectInformation = undefined;
     this._serverState = undefined;
     this._generation++;
+    this.resetAutosaveForNewProject();
     // Read before the copy is written again
     this._baseline = isTabCopyUnsaved() ? "" : JSON.stringify(this._project);
     this.setProjectLoaded(true);
@@ -1075,9 +1153,18 @@ export default class ProjectService {
     });
   };
 
-  saveProjectInServer(projectInformation: ProjectInformation, successCallback: any, errorCallback: any): void {
+  saveProjectInServer(
+    projectInformation: ProjectInformation,
+    successCallback: any,
+    errorCallback: any,
+    options?: { isAutosave?: boolean }
+  ): void {
     if (this.refusesServerSave()) {
       return;
+    }
+    if (!options?.isAutosave) {
+      this._autosave.clear();
+      this._failedAutosaveContent = undefined;
     }
     const request: SaveRequest = {
       projectInformation,
@@ -1085,12 +1172,34 @@ export default class ProjectService {
       generation: this._generation,
       successCallbacks: successCallback ? [successCallback] : [],
       errorCallbacks: errorCallback ? [errorCallback] : [],
+      isAutosave: options?.isAutosave,
     };
     if (!this._sending) {
       this.sendProject(request);
     } else if (!this.isBeingCreated()) {
       // A project on its way to be created would be created twice
       this.waitForSend(request);
+    }
+  }
+
+  /** Reloads the latest server version of the open project, clearing any conflict. */
+  public async reloadProjectFromServer(): Promise<boolean> {
+    const projectId =
+      this._saveConflict?.projectId ??
+      this._serverState?.projectId ??
+      this._projectInformation?.id;
+    if (!projectId) {
+      return false;
+    }
+    try {
+      const fresh = await this.projectPersistenceUseCases.fetchProject(projectId);
+      this.showServerProject(fresh, false);
+      this.writeTabCopy();
+      return true;
+    } catch (error) {
+      const reason = failureReason(error);
+      notify.error(`Could not reload the project: ${reason}`);
+      return false;
     }
   }
 
@@ -1106,6 +1215,7 @@ export default class ProjectService {
     );
     if (same) {
       same.projectInformation = request.projectInformation;
+      same.isAutosave = Boolean(same.isAutosave && request.isAutosave);
       same.successCallbacks.push(...request.successCallbacks);
       same.errorCallbacks.push(...request.errorCallbacks);
       return;
@@ -1124,12 +1234,20 @@ export default class ProjectService {
     if (generation === this._generation) {
       this.dropStaleVerdicts();
     }
+    this._autosave.clear();
     projectInformation.project = project;
     const isNew = !projectInformation.id;
     const sent = JSON.stringify(project);
+    const expectedDate =
+      !isNew &&
+      generation === this._generation &&
+      this._serverState &&
+      this._serverState.projectId === projectInformation.id
+        ? this._serverState.serverDate
+        : null;
     this._sending = { generation, isNew };
 
-    const sc = (e) => {
+    const sc = (e: ProjectInformation, serverDate?: string) => {
       // The service gives the creator of a project this role, and only
       // answers with the id
       if (isNew) {
@@ -1137,11 +1255,26 @@ export default class ProjectService {
       }
       this._sending = undefined;
       this._saveFailure = undefined;
+      this._autosaveSuspendedByAuth = false;
+      this._autosaveSuspendedByErrorGeneration = undefined;
+      this._failedAutosaveContent = undefined;
       // Unless another project was opened while the answer was on its way
       if (generation === this._generation) {
         this._projectInformation = e;
-        this._serverState = { projectId: e.id, content: sent };
+        this._serverState = {
+          projectId: e.id,
+          content: sent,
+          serverDate: normalizeServerDate(serverDate),
+        };
+        this._saveConflict = undefined;
+        this.dismissConflictToast();
+        this._lastSaveWasAuto = Boolean(request.isAutosave);
         this.writeTabCopy();
+        if (isNew) {
+          this.handleCollaborativeProject(e.id, e).catch((error) =>
+            console.error("Could not update collaboration room:", error)
+          );
+        }
       }
       request.successCallbacks.forEach((callback) => callback(e));
       this.sendWaiting(projectInformation, sent);
@@ -1149,15 +1282,52 @@ export default class ProjectService {
 
     const ec = (error) => {
       this._sending = undefined;
+      const status = error?.response?.status;
+      const conflict = extractConflict(error);
       const reason = failureReason(error);
       this._saveFailure = { generation, reason };
-      notify.error(failureMessage(reason, true));
+      if (generation === this._generation) {
+        if (conflict) {
+          this._saveConflict = {
+            generation,
+            projectId: projectInformation.id,
+            currentDate: conflict.currentDate,
+          };
+          this._autosave.clear();
+          this._waitingSaves = this._waitingSaves.filter(
+            (waiting) => waiting.generation !== generation
+          );
+        } else if (status === 401) {
+          this._autosaveSuspendedByAuth = true;
+          this._autosave.clear();
+          this._waitingSaves = this._waitingSaves.filter(
+            (waiting) => waiting.generation !== generation
+          );
+        } else if (status === 403 || status === 404) {
+          this._autosaveSuspendedByErrorGeneration = generation;
+          this._autosave.clear();
+        } else {
+          this._failedAutosaveContent = { generation, content: sent };
+        }
+      }
+      if (conflict) {
+        this.dismissConflictToast();
+        this._conflictToastId = notify.error(failureMessage(reason, true), 0);
+      } else {
+        notify.error(failureMessage(reason, true));
+      }
       request.errorCallbacks.forEach((callback) => callback(error));
       this.sendWaiting();
     };
 
     this.refreshSaveState();
-    this.projectPersistenceUseCases.saveProject(this.getUser(), projectInformation, sc, ec);
+    this.projectPersistenceUseCases.saveProject(
+      this.getUser(),
+      projectInformation,
+      sc,
+      ec,
+      expectedDate
+    );
   }
 
   /** Sends what was asked during the last send, unless the server has it. */
@@ -1172,6 +1342,120 @@ export default class ProjectService {
       }
     }
     this.refreshSaveState();
+  }
+
+  /** True when the user is alone on the open project for autosave purposes. */
+  public isAloneForAutosave(): boolean {
+    const projectInfo = this._projectInformation;
+    if (!projectInfo?.is_collaborative) {
+      return true;
+    }
+    if (!projectInfo.id) {
+      return false;
+    }
+    return isAloneInSyncedProject(projectInfo.id);
+  }
+
+  private isAutosaveEligible(content?: string): boolean {
+    if (
+      !this._autosaveEnabled ||
+      !this._isProjectLoaded ||
+      this._isTabCopyHeld ||
+      this._isDiscarding ||
+      isTabCopyClosed()
+    ) {
+      return false;
+    }
+    if (!this.getUser() || this.isGuessUser()) {
+      return false;
+    }
+    if (
+      this._isAccountChanged ||
+      this._isSessionUnavailable ||
+      this._autosaveSuspendedByAuth
+    ) {
+      return false;
+    }
+    if (
+      this._saveConflict?.generation === this._generation ||
+      this._autosaveSuspendedByErrorGeneration === this._generation
+    ) {
+      return false;
+    }
+    const projectInfo = this._projectInformation;
+    if (
+      !this._serverState ||
+      !projectInfo?.id ||
+      this._serverState.projectId !== projectInfo.id ||
+      projectInfo.template
+    ) {
+      return false;
+    }
+    if (
+      projectInfo.role !== RoleEnum.OWNER &&
+      projectInfo.role !== RoleEnum.EDITOR
+    ) {
+      return false;
+    }
+    if (!this.isAloneForAutosave()) {
+      return false;
+    }
+    const currentContent = content ?? JSON.stringify(this._project);
+    if (!this.isChanged(currentContent)) {
+      return false;
+    }
+    if (
+      this._failedAutosaveContent?.generation === this._generation &&
+      this._failedAutosaveContent.content === currentContent
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  private syncAutosave(content?: string): void {
+    if (this._sending) {
+      return;
+    }
+    const currentContent =
+      content ?? (this._isProjectLoaded ? JSON.stringify(this._project) : undefined);
+    if (!currentContent || !this.isAutosaveEligible(currentContent)) {
+      this._autosave.clear();
+      return;
+    }
+    this._autosave.observeDirty(currentContent);
+  }
+
+  private triggerAutosave(): void {
+    if (this._sending) {
+      return;
+    }
+    const content = JSON.stringify(this._project);
+    if (!this.isAutosaveEligible(content)) {
+      this._autosave.clear();
+      return;
+    }
+    this.saveProjectInServer(this._projectInformation, null, null, { isAutosave: true });
+  }
+
+  /**
+   * Non-blocking autosave attempt when the page moves to the background or
+   * hides, respecting every autosave guard and the single-in-flight lock.
+   */
+  public autosaveOnBackground(): void {
+    if (this._isDiscarding) {
+      return;
+    }
+    this.refreshSaveState();
+    this.triggerAutosave();
+  }
+
+  /** Re-arms autosave after a network outage when connectivity returns. */
+  public retryAutosaveWhenOnline(): void {
+    if (this._failedAutosaveContent?.generation === this._generation) {
+      this._failedAutosaveContent = undefined;
+      this.refreshSaveState();
+    }
   }
 
   private isChanged(content: string): boolean {
@@ -1193,6 +1477,14 @@ export default class ProjectService {
     if (this._sending?.generation === this._generation) {
       return { message: SAVING, tone: "muted", holdsUnsaved: changed };
     }
+    if (this._saveConflict?.generation === this._generation) {
+      return {
+        message: failureMessage(CONFLICT_REASON, true),
+        tone: "danger",
+        holdsUnsaved: true,
+        isConflict: true,
+      };
+    }
     if (this._saveFailure?.generation === this._generation) {
       const message = failureMessage(this._saveFailure.reason, changed);
       return { message, tone: "danger", holdsUnsaved: changed };
@@ -1200,7 +1492,11 @@ export default class ProjectService {
     if (this._serverState) {
       return changed
         ? { message: UNSAVED, tone: "warning", holdsUnsaved: true }
-        : { message: SAVED, tone: "muted", holdsUnsaved: false };
+        : {
+            message: this._lastSaveWasAuto ? AUTO_SAVED : SAVED,
+            tone: "muted",
+            holdsUnsaved: false,
+          };
     }
     return { message: NEVER_SAVED, tone: "warning", holdsUnsaved: changed };
   }
@@ -1222,6 +1518,7 @@ export default class ProjectService {
       this._lastSaveState = key;
       this._saveStateListeners.forEach((listener) => listener(state));
     }
+    this.syncAutosave(content);
   }
 
   /** For a change made in place, such as a gesture on the canvas. */
@@ -1274,6 +1571,7 @@ export default class ProjectService {
       // The open project itself: the server does not hold it any more
       if (deletedId === me._serverState?.projectId) {
         me._serverState = undefined;
+        me.resetAutosaveForNewProject();
         me._baseline = "";
         me.refreshSaveState();
       }
@@ -1421,6 +1719,7 @@ export default class ProjectService {
   deleteProject(): void {
     // Leaving the page must not write the dropped project back
     this._isDiscarding = true;
+    this._autosave.clear();
     this.projectManager.deleteProject();
     window.location.reload();
   }
