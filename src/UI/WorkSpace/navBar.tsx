@@ -532,7 +532,11 @@ class navBar extends Component<Props, State> {
             Project Management
           </button>
         </div>
-        <SaveStatus projectService={this.props.projectService} />
+        <SaveStatus
+          projectService={this.props.projectService}
+          onSaveAsCopy={this.saveProjectAs.bind(this)}
+          onDownloadCopy={this.exportProject}
+        />
         <div>
           {!this.state.show_save_modal ? (
             null
